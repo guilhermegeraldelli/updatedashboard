@@ -139,8 +139,8 @@ body{ background:var(--vk-bg); color:var(--vk-fg); font-family:'Inter',-apple-sy
 .trendDotLast{ fill:var(--vk-mint); filter:drop-shadow(0 0 5px var(--vk-mint)); }
 
 /* ---------- stat grid (Band tab) ---------- */
-.grid{ display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; }
-@media (max-width:620px){ .grid{ grid-template-columns:repeat(2,minmax(0,1fr)); } }
+.grid{ display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:10px; }
+@media (max-width:620px){ .grid{ grid-template-columns:repeat(2,minmax(0,1fr)); } .grid > .stat:last-child:nth-child(odd){ grid-column:span 2; } }
 .stat{ display:flex; flex-direction:column; gap:8px; padding:16px; border:1px solid var(--vk-border); border-radius:13px; background:var(--vk-card-elevated); transition:border-color var(--vk-duration) var(--vk-ease), transform var(--vk-duration) var(--vk-ease); }
 .stat:hover{ border-color:var(--vk-border-strong); transform:translateY(-1px); }
 .statLabel{ font-family:var(--en-mono); font-size:10px; font-weight:600; letter-spacing:.16em; text-transform:uppercase; color:var(--vk-muted-strong); }
@@ -380,6 +380,7 @@ const BAND=(function(){
       + statHtml('Strain',d.strain!=null?d.strain.toFixed(1):'—','','today', d.strainWeeklyAvg!=null?'wk avg '+d.strainWeeklyAvg.toFixed(1):null, (d.strainWeeklyAvg!=null&&d.strain!=null&&d.strain>d.strainWeeklyAvg+1)?'watch':'neutral')
       + statHtml('HRV',d.hrv!=null?String(Math.round(d.hrv)):'—','ms',d.hrvAnomalous?'reading flagged':'rmssd', hrvDelta!=null?(hrvDelta>=0?'↑ +'+hrvDelta+' ms':'↓ '+hrvDelta+' ms'):null, hrvDelta!=null&&hrvDelta>=0?'good':'watch')
       + statHtml('RHR',d.rhr!=null?String(Math.round(d.rhr)):'—','bpm','resting', rhrDelta!=null?(rhrDelta<=0?'↓ '+rhrDelta+' bpm':'↑ +'+rhrDelta+' bpm'):null, rhrDelta!=null&&rhrDelta<=0?'good':'watch')
+      + statHtml('Steps',d.steps!=null?Math.round(d.steps).toLocaleString('en-US'):'—','','today so far', d.stepsAvg7!=null?'wk avg '+Math.round(d.stepsAvg7).toLocaleString('en-US'):null, d.steps!=null&&d.stepsAvg7!=null&&d.steps>=d.stepsAvg7?'good':'neutral')
       + '</div></section>';
   }
 
@@ -432,7 +433,7 @@ const BAND=(function(){
   let liveData=null, liveConnected=false, fitbitData=null, fitbitConnected=false, activeKind=null;
   function buildLiveData(j){
     const trend=Array.isArray(j.recoveryTrend)&&j.recoveryTrend.length?j.recoveryTrend:(j.recovery!=null?[j.recovery]:[]);
-    return { date:'today', recovery:j.recovery,hrv:j.hrv,rhr:j.rhr, sleepPerf:j.sleepPerf,sleepHours:j.sleepHours,strain:j.strain, hrvBaseline:null,rhrBaseline:null,sleepPerfBaseline:null, strainWeeklyAvg:j.strainWeeklyAvg!=null?j.strainWeeklyAvg:null, hrvAnomalous:false, recoveryTrend:trend, sleepDebt7d:Array.isArray(j.sleepDebt7d)?j.sleepDebt7d:[], sleepTargetHours:j.sleepTargetHours||8, vitalityScore:null,vitalityTier:'', lastSyncedMinutes:0, daysAvailable:trend.length };
+    return { date:'today', recovery:j.recovery,hrv:j.hrv,rhr:j.rhr, sleepPerf:j.sleepPerf,sleepHours:j.sleepHours,strain:j.strain, hrvBaseline:null,rhrBaseline:null,sleepPerfBaseline:null, strainWeeklyAvg:j.strainWeeklyAvg!=null?j.strainWeeklyAvg:null, hrvAnomalous:false, recoveryTrend:trend, sleepDebt7d:Array.isArray(j.sleepDebt7d)?j.sleepDebt7d:[], steps:j.steps!=null?j.steps:null, stepsAvg7:j.stepsAvg7!=null?j.stepsAvg7:null, sleepTargetHours:j.sleepTargetHours||8, vitalityScore:null,vitalityTier:'', lastSyncedMinutes:0, daysAvailable:trend.length };
   }
   async function syncWhoopLive(){ if(!ON_SERVER)return; syncing=true; refresh(); try{ const r=await fetch('/api/whoop/data',{cache:'no-store'}); const j=await r.json(); if(j&&j.connected){ liveData=buildLiveData(j); liveConnected=true; } else { liveData=null; liveConnected=false; } }catch(e){ liveData=null; liveConnected=false; } syncing=false; refresh(); }
   async function syncFitbitLive(){ if(!ON_SERVER)return; syncing=true; refresh(); try{ const r=await fetch('/api/fitbit/data',{cache:'no-store'}); const j=await r.json(); if(j&&j.connected){ fitbitData=buildLiveData(j); fitbitData.bedtime=j.bedtime; fitbitData.wakeTime=j.wakeTime; fitbitConnected=true; } else { fitbitData=null; fitbitConnected=false; } }catch(e){ fitbitData=null; fitbitConnected=false; } syncing=false; refresh(); }
