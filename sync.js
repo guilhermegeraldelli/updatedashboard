@@ -65,11 +65,11 @@
   const origRemove = localStorage.removeItem.bind(localStorage);
   localStorage.setItem = function (k, v) {
     origSet(k, v);
-    try { const g = !suppress && groupOf(k); if (g) schedulePush(g); } catch (e) {}
+    try { const g = !suppress && groupOf(k); if (g && state[g].ready) schedulePush(g); } catch (e) {}   // before the first cloud read, the cloud wins (a page saving its defaults at boot must never overwrite it)
   };
   localStorage.removeItem = function (k) {
     origRemove(k);
-    try { const g = !suppress && groupOf(k); if (g) schedulePush(g); } catch (e) {}
+    try { const g = !suppress && groupOf(k); if (g && state[g].ready) schedulePush(g); } catch (e) {}   // before the first cloud read, the cloud wins (a page saving its defaults at boot must never overwrite it)
   };
 
   function collect(g) {
