@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#07070c">
 <title>Nova Studio</title>
+<!-- EN | PT language switch (packs before i18n.js) -->
+<script src="i18n-nova-studio.js"></script>
+<script src="i18n.js"></script>
 
 <!-- Import map: lets us write `import * as THREE from 'three'` and load it from a CDN. No install needed. -->
 <script type="importmap">
@@ -315,7 +318,19 @@ function showTab(id) {
   history.replaceState(null, '', '#' + id);
 }
 document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => showTab(t.dataset.tab)));
-$('#copyAll').addEventListener('click', () => copyText(window.__SRC, 'Whole page source copied ✓'));
+// "Copy everything": read the original file (so a translated page still copies the real source);
+// if that's not possible (e.g. opened from disk), use the snapshot taken at load.
+$('#copyAll').addEventListener('click', () => {
+  let src = window.__SRC;
+  try {
+    const x = new XMLHttpRequest();
+    x.open('GET', location.href.split('#')[0], false);   // synchronous on purpose: keeps the click's clipboard permission
+    x.send();
+    if (x.status === 200 && x.responseText.indexOf('<html') > -1) src = x.responseText;
+  } catch (e) {}
+  copyText(src, 'Whole page source copied ✓');
+});
+const T = s => (window.dashTr ? window.dashTr(s) : s);   // translation hook (EN | PT switch), no-op in English
 
 /* =====================================================================
    2. NOVA — THE 3D AVATAR
@@ -852,10 +867,10 @@ $('#cbCopy').addEventListener('click', () => copyText(cbExport(), 'Chat box CSS 
 
 // Canned replies — each carries a mood that drives Nova's face
 const REPLIES = [
-  { k: /tired|sleep|exhaust|drained/i, mood: 'sleepy', t: "Sounds like a low-battery day. Front-load one easy win, then take a 20-minute walk before you push anything hard." },
-  { k: /sad|bad|stress|anx|overwhelm|rough/i, mood: 'sad', t: "That's heavy, and it's okay to feel it. Let's shrink today down to one thing you can finish in fifteen minutes." },
-  { k: /gym|workout|train|lift|run/i, mood: 'star', t: "Love that energy. Warm up for eight minutes, then hit your main lift while you're fresh. I'll keep the streak going." },
-  { k: /thank|love|great|awesome|amazing/i, mood: 'love', t: "Anytime. Honestly, showing up like this is the whole game." },
+  { k: /tired|sleep|exhaust|drained|cansad|sono|exaust/i, mood: 'sleepy', t: "Sounds like a low-battery day. Front-load one easy win, then take a 20-minute walk before you push anything hard." },
+  { k: /sad|bad|stress|anx|overwhelm|rough|triste|\bmal\b|estress|ansios/i, mood: 'sad', t: "That's heavy, and it's okay to feel it. Let's shrink today down to one thing you can finish in fifteen minutes." },
+  { k: /gym|workout|train|lift|run|academia|treino|correr/i, mood: 'star', t: "Love that energy. Warm up for eight minutes, then hit your main lift while you're fresh. I'll keep the streak going." },
+  { k: /thank|love|great|awesome|amazing|obrigad|amo|ador|ótim|incr[ií]vel/i, mood: 'love', t: "Anytime. Honestly, showing up like this is the whole game." },
 ];
 const DEFAULTS = [
   { mood: 'happy', t: "Good call. Block 90 minutes for your deepest task around late morning. That's usually your peak." },
@@ -907,7 +922,7 @@ async function send(text) {
   await wait(1000 + Math.random() * 800);
   const r = pickReply(text);
   setExpression(r.mood, 4);                           // face reacts to the reply's mood
-  await reveal(bubble, r.t);
+  await reveal(bubble, T(r.t));                       // T() = Portuguese when the PT switch is on
   cbLog.scrollTop = cbLog.scrollHeight;
   busy = false; $('#cbSend').disabled = false;
 }
@@ -939,6 +954,10 @@ const LZ = {
   lines: 'Brewing your morning plan | morning plan\nLining up your energy peaks | energy peaks\nTucking in a little rest | little rest',
   tone: 'mint', speed: 2600, bar: true, dots: true, thumb: true,
 };
+// Start the loader in the page's language (only the defaults; your edits are kept as typed)
+LZ.title = T(LZ.title);
+LZ.tags = LZ.tags.split('\n').map(T).join('\n');
+LZ.lines = LZ.lines.split('\n').map(l => l.split('|').map(p => T(p.trim())).join(' | ')).join('\n');
 
 function buildLoader(c) {
   const tags = c.tags.split('\n').map(s => s.trim()).filter(Boolean);
