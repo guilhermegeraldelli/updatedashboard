@@ -27,7 +27,7 @@
       'Open': 'Abrir', 'launch': 'abrir',
       'net worth': 'patrimônio', 'taken today': 'tomados hoje', 'supplements today': 'suplementos hoje',
       'caffeine today': 'cafeína hoje', 'kcal today': 'kcal hoje', 'readiness': 'prontidão',
-      'Log today’s weight': 'Registrar o peso de hoje', 'Log today’s gym': 'Registrar o treino de hoje',
+      'Log today’s weight': 'Registrar o peso de hoje', 'Log today’s gym': 'Registrar o treino de hoje', 'Rest day': 'Dia de descanso',
       'Today': 'Hoje',
 
       // vitals

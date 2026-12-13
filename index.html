@@ -127,6 +127,9 @@ body { background: var(--bg); color: var(--fg); font-family: var(--font-ui), -ap
 .remindersLabel { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); margin-right: var(--space-2); }
 .reminderChip { display:inline-flex; align-items:center; gap: 7px; padding: 7px 12px; border-radius: var(--radius-pill); border: 1px solid var(--warn-line); background: var(--warn-soft); color: var(--fg); font-size: 12px; font-weight: 600; text-decoration: none; transition: border-color var(--duration) var(--ease-premium), background var(--duration) var(--ease-premium), transform var(--duration) var(--ease-premium); }
 .reminderChip:hover { border-color: var(--warn); transform: translateY(-1px); }
+.reminderChip.isRest { border-color: rgba(125,211,252,.35); background: rgba(125,211,252,.08); cursor: default; }
+.reminderChip.isRest:hover { transform: none; }
+.reminderChip.isRest .reminderDot { background: #7DD3FC; box-shadow: 0 0 8px #7DD3FC; }
 .reminderDot { width: 6px; height: 6px; border-radius: 50%; background: var(--warn); box-shadow: 0 0 8px var(--warn); flex-shrink:0; }
 .reminderGo { color: var(--muted); }
 
@@ -733,13 +736,29 @@ function tickerHtml(){
 /* ---- Daily "did you log it?" reminders (weight + gym), read from each app's storage ---- */
 function loggedWeightToday(){ try { const s = lsGet('progress_standalone_v1'); return !!(s && Array.isArray(s.entries) && s.entries.some(e => e && e.dateKey === localDateKey())); } catch(e){ return false; } }
 function loggedGymToday(){ try { const d = lsGet('po_coach_workout_done'); return !!(d && d[localDateKey()]); } catch(e){ return false; } }
+/* Today's split from the Gym tab's rotation (same maths as its day pill):
+   'Rest' (or anything starting with Rest) means no gym reminder today. */
+function isRestDayToday(){
+  try {
+    const s = lsGet('po_coach_v1'); const rot = s && s.splitRotation;
+    if (!Array.isArray(rot) || !rot.length || !s.splitAnchor || !s.splitAnchor.date || s.splitAnchor.index == null) return false;
+    const a = new Date(s.splitAnchor.date), t = new Date(); a.setHours(0,0,0,0); t.setHours(0,0,0,0);
+    const diff = Math.round((t - a) / 86400000);
+    const idx = ((s.splitAnchor.index + diff) % rot.length + rot.length) % rot.length;
+    return /^rest\b/i.test(String(rot[idx] || ''));
+  } catch(e){ return false; }
+}
 function remindersHtml(){
   const items = [];
-  if (!loggedWeightToday()) items.push({ file: 'progress.html', icon: '⚖️', text: 'Log today’s weight' });
-  if (!loggedGymToday()) items.push({ file: 'gym.html', icon: '🏋️', text: 'Log today’s gym' });
+  if (!loggedWeightToday()) items.push({ file: 'group.html?g=training#progress', icon: '⚖️', text: 'Log today’s weight' });
+  const rest = isRestDayToday();
+  if (!rest && !loggedGymToday()) items.push({ file: 'group.html?g=training#gym', icon: '🏋️', text: 'Log today’s gym' });
+  if (rest) items.push({ rest: true, icon: '😴', text: 'Rest day' });
   if (!items.length) return '';
   return '<div class="reminders" role="status"><span class="remindersLabel">Today</span>'
-    + items.map(r => '<a class="reminderChip" href="' + r.file + '"><span class="reminderDot"></span><span aria-hidden>' + r.icon + '</span> ' + r.text + ' <span class="reminderGo" aria-hidden>→</span></a>').join('')
+    + items.map(r => r.rest
+      ? '<span class="reminderChip isRest"><span class="reminderDot"></span><span aria-hidden>' + r.icon + '</span> ' + r.text + '</span>'
+      : '<a class="reminderChip" href="' + r.file + '"><span class="reminderDot"></span><span aria-hidden>' + r.icon + '</span> ' + r.text + ' <span class="reminderGo" aria-hidden>→</span></a>').join('')
     + '</div>';
 }
 function render(){
