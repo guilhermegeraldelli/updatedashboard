@@ -14,6 +14,7 @@
 <link rel="icon" type="image/svg+xml" href="icon.svg" />
 <title>Peak · Liam</title>
 <!-- EN | PT language switch (packs before i18n.js) -->
+<script src="i18n-peak.js"></script>
 <script src="i18n.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -2062,6 +2063,7 @@ setInterval(tickCountdowns, 1000); // live countdowns (now-running / free / bedt
     "Keep the name to 1-2 words. If they give a length not a range (e.g. 'gym for 1h at 6pm'), still output a start-end range. "+
     "Reply ONLY as minified JSON: {\"say\":\"<one short line>\",\"add\":[\"...\"]}. "+
     "If there is nothing to schedule, use \"add\":[]. "+
+    (window.dashLang==='pt' ? "Write \"say\" in Brazilian Portuguese (the user may also write in Portuguese); keep the \"add\" commands in the English format above. " : "")+
     "Their day right now: ";
 
   let busy=false;

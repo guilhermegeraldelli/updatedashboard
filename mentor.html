@@ -6,6 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Nova · AI Mentor</title>
 <!-- EN | PT language switch (packs before i18n.js) -->
+<script src="i18n-suite.js"></script>
 <script src="i18n.js"></script>
 <style>
 /* ============================================================
@@ -245,6 +246,7 @@ body {
           "3) Use plain language, no jargon. " +
           "4) Wrap key words and numbers in **double asterisks** (e.g. **$200/mo**). " +
           "5) Max 5 bullets, then ONE final bullet starting with '- Do today:' giving the single action. " +
+          (window.dashLang === 'pt' ? "6) Reply in natural Brazilian Portuguese (pt-BR); start the final bullet with '- Faça hoje:' instead. " : "") +
           "Current dashboard data as JSON:\n" + JSON.stringify(data),
         messages: [{ role: 'user', content: userText }],
     };

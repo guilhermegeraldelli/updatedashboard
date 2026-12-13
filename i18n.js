@@ -803,14 +803,66 @@
      A page can load its own word list BEFORE this file:
        <script src="i18n-stack.js"></script><script src="i18n.js"></script>
      Each add-on pushes { exact: {...}, patterns: [[regex, (m, h) => ...]], skip: 'css' }
-     onto window.DASH_I18N. h gives the helpers below (tr, ex, usDate, when, mon, dow). */
+     onto window.DASH_I18N. h gives the helpers below (tr, ex, usDate, when, mon, dow, clock).
+     A pack can also give tpl: { 'Peak now · {t}': 'Pico agora · {t}' } for sentences built
+     from pieces — each {x} matches any text and is translated on its own (times → 24 h). */
   let EXTRA_SKIP = '';
-  (window.DASH_I18N || []).forEach((pack) => {
+  const TPL = [];
+  function addTpl(map) {
+    Object.keys(map).forEach((key) => {
+      const names = [];
+      const src = key.replace(/\s+/g, ' ').trim().split(/(\{\w+\})/).map((part) => {
+        const m = part.match(/^\{(\w+)\}$/);
+        if (m) { names.push(m[1]); return '(.+?)'; }
+        return part.replace(/[.*+?^$()|[\]\\{}]/g, '\\$&');
+      }).join('');
+      TPL.push([new RegExp('^' + src + '$'), names, map[key]]);
+    });
+  }
+  function usePack(pack) {
     if (!pack) return;
-    if (pack.exact) Object.assign(EXACT, pack.exact);
-    (pack.patterns || []).forEach(([re, fn]) => PATTERNS.push([re, (m) => fn(m, { tr, ex, usDate, when, mon, dow, cap })]));
+    // soft packs only fill gaps — they never replace a translation the core or a page pack already has
+    if (pack.exact) {
+      if (pack.soft) { for (const k in pack.exact) if (!(k in EXACT)) EXACT[k] = pack.exact[k]; }
+      else Object.assign(EXACT, pack.exact);
+    }
+    if (pack.tpl) addTpl(pack.tpl);
+    (pack.patterns || []).forEach(([re, fn]) => PATTERNS.push([re, (m) => fn(m, { tr, ex, usDate, when, mon, dow, cap, clock })]));
     if (pack.skip) EXTRA_SKIP += ',' + pack.skip;
-  });
+  }
+  (window.DASH_I18N || []).forEach(usePack);
+
+  /* ---------------- clock times → 24 h, full dates (Brazil) ---------------- */
+  // "7 PM" → "19h", "11:19 PM" → "23:19", "12AM" → "0h" — also inside longer text.
+  function clock(s) {
+    const fmt = (H, mm) => (mm != null ? H + ':' + mm : H + 'h');
+    return String(s)
+      // ranges sharing one suffix: "1–3:30pm" → "13h–15:30", "11–1pm" → "11h–13h"
+      .replace(/\b(\d{1,2})(?::(\d{2}))?\s?([–-])\s?(\d{1,2})(?::(\d{2}))?\s?(AM|PM|am|pm)(?![A-Za-z])/g, (all, h1, m1, dash, h2, m2, ap) => {
+        const pm = /p/i.test(ap);
+        const a = +h1 % 12, b = +h2 % 12;
+        const E = b + (pm ? 12 : 0);
+        const S = a <= b ? a + (pm ? 12 : 0) : a + (pm ? 0 : 12) % 24;
+        return fmt(S, m1) + dash + fmt(E, m2);
+      })
+      .replace(/\b(\d{1,2})(?::(\d{2}))?\s?(AM|PM|am|pm)(?![A-Za-z])/g, (all, h, mm, ap) => {
+        let H = +h % 12; if (/p/i.test(ap)) H += 12;
+        return fmt(H, mm);
+      });
+  }
+  const DOW_L = { Sunday: 'domingo', Monday: 'segunda-feira', Tuesday: 'terça-feira', Wednesday: 'quarta-feira', Thursday: 'quinta-feira', Friday: 'sexta-feira', Saturday: 'sábado' };
+  const MON_L = { January: 'janeiro', February: 'fevereiro', March: 'março', April: 'abril', May: 'maio', June: 'junho', July: 'julho', August: 'agosto', September: 'setembro', October: 'outubro', November: 'novembro', December: 'dezembro' };
+  const upper1 = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+  PATTERNS.push(
+    // "Sunday, December 13" → "Domingo, 13 de dezembro"
+    [/^(Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday), (January|February|March|April|May|June|July|August|September|October|November|December) (\d+)(?:, (\d{4}))?$/,
+      (m) => upper1(DOW_L[m[1]]) + ', ' + m[3] + ' de ' + MON_L[m[2]] + (m[4] ? ' de ' + m[4] : '')],
+    [/^(January|February|March|April|May|June|July|August|September|October|November|December) (\d+)(?:, (\d{4}))?$/,
+      (m) => m[2] + ' de ' + MON_L[m[1]] + (m[3] ? ' de ' + m[3] : '')],
+    [/^(Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday)$/, (m) => upper1(DOW_L[m[1]])],
+    [/^(\d+) (min|mins|minutes?|hours?|days?|weeks?) ago$/, (m) => 'há ' + m[1] + ' ' + ({ min: 'min', mins: 'min', minute: 'minuto', minutes: 'minutos', hour: 'hora', hours: 'horas', day: 'dia', days: 'dias', week: 'semana', weeks: 'semanas' })[m[2]]],
+    [/^(\d+)(m|h|d) ago$/, (m) => 'há ' + m[1] + m[2]]
+  );
 
   /* ---------------- core ---------------- */
   function tr(s) {
@@ -825,6 +877,17 @@
         if (m) { const r = fn(m); if (r != null) { out = r; break; } }
       }
     }
+    if (out == null) {
+      for (const [re, names, to] of TPL) {
+        const m = k.match(re);
+        if (m) { out = names.reduce((o, n, i) => o.split('{' + n + '}').join(tr(m[i + 1]).trim()), to); break; }
+      }
+    }
+    if (out == null) { // "🌿 Curcumin", "✓ Saved" — translate what follows the icon
+      const m = k.match(/^([^\p{L}\p{N}]+)(\p{L}[\s\S]*)$/u);
+      if (m) { const r = tr(m[2]); if (r !== m[2]) out = m[1] + r; }
+    }
+    if (out == null) { const c = clock(k); if (c !== k) out = c; }
     if (out == null) return raw;
     const lead = raw.match(/^\s*/)[0], trail = raw.match(/\s*$/)[0];
     return lead + out + trail;
