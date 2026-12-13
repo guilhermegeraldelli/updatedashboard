@@ -119,6 +119,7 @@
     "Enhancers": "Suplementação", "supplements · stimulants · meds — one stack": "suplementos · estimulantes · remédios — um só stack",
     "Food & Water": "Comida e Água", "hydration target · daily macros": "meta de hidratação · macros do dia",
     "Dashboard": "Painel",
+    "Peak": "Peak", "Daily readiness · energy curve": "Prontidão diária · curva de energia",
     // page titles
     'Health': 'Saúde',
     'Progressive Overload Coach': 'Treino de Sobrecarga Progressiva',

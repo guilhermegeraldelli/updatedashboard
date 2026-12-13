@@ -470,6 +470,8 @@ body{ background:var(--bg); color:var(--fg); font-family:var(--ui); -webkit-font
 @keyframes starSpin{ from{ transform:rotate(0) } to{ transform:rotate(360deg) } }
 @media (prefers-reduced-motion:reduce){ .gem,.bigRing .glow,.tkLive .d,.tkTrack,.glowStar{ animation:none } }
 </style>
+<link rel="stylesheet" href="pagehead.css?v=1">
+<style>/* phones: clear the fixed corner star + Spark button above the header */@media (max-width:560px){ .ph{ padding-top:46px; } }</style>
 </head>
 <body>
 <div class="grain"></div>
@@ -1625,9 +1627,11 @@ function render(){
     +'<line x1="50" y1="8" x2="50" y2="92" stroke="#d4fce8" stroke-opacity=".5" stroke-width=".8"/>'
     +'<line x1="8" y1="50" x2="92" y2="50" stroke="#d4fce8" stroke-opacity=".35" stroke-width=".8"/></svg>';
 
-  const head='<div class="top">'+gem
-    +'<div class="hgroup"><h1 class="htitle"><span class="maskLine"><span class="lineInner'+(titleRevealed?'':' reveal')+'">Your <em>peak</em> today</span></span></h1><p class="hdate">'+esc(dateStr)+'</p></div>'
-    +'<a class="backLink" href="index.html">← Dashboard</a></div>';
+  // standard page header (pagehead.css) — same as every other page
+  const head='<header class="ph"><a class="ph-back" href="index.html"><span>←</span> Liam</a><div class="ph-row">'
+    +'<div class="ph-text"><h1 class="ph-title">Peak</h1><p class="ph-sub">Daily readiness · energy curve</p>'
+    +'<div class="ph-extra"><span class="ph-chip">'+esc(dateStr)+'</span></div></div>'
+    +'<div class="ph-controls"></div></div></header>';
   titleRevealed=true; // subsequent re-renders show the title static (no re-flip)
 
   const srcRow='<div class="srcRow"><span class="srcLab">Source</span>'+pill('manual','Manual')+pill('whoop','Whoop')+pill('apple','Apple Watch')+'</div>';
