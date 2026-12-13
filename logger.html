@@ -155,6 +155,14 @@
   .pill.clean .pillHit,.pill.over .pillHit,.pill.clean .pillStatus,.pill.over .pillStatus{color:#000}
   .pill.partial{background:rgba(245,158,11,.14);border-color:var(--amber);color:var(--fg)}
   .pill.partial .pillIdx,.pill.partial .pillStatus,.pill.partial .pillUnit{color:var(--amber)}
+  /* warm-up sets: tap the set number to switch warm-up <-> working */
+  .pillIdx.pillIdxBtn{background:none;border:0;padding:0;cursor:pointer;text-align:left;-webkit-tap-highlight-color:transparent}
+  .pill.warmup{border-style:dashed;border-color:rgba(125,211,252,.45);background:rgba(125,211,252,.04)}
+  .pill.warmup .pillIdx{font-family:var(--mono);font-style:normal;font-size:12px;font-weight:700;color:#7DD3FC}
+  .pill.warmup.warm{background:rgba(125,211,252,.14);border-style:solid;border-color:#7DD3FC}
+  .pill.warmup.warm .pillStatus{color:#7DD3FC}
+  .pill .pillDrop{background:none;border:0;color:var(--muted);cursor:pointer;font-size:15px;padding:4px 6px}
+  .chip.chipWarm{color:#7DD3FC;border-color:rgba(125,211,252,.35)}
   .pill.failed{background:rgba(224,118,123,.12);border-color:var(--rose);color:var(--fg)}
   .pill.failed .pillIdx,.pill.failed .pillStatus{color:var(--rose)}
   .pill.failed .pillValue{text-decoration:line-through;color:var(--muted-strong)}
@@ -991,6 +999,12 @@
 
   const uid = () => 'l' + Math.random().toString(36).slice(2,9);
   const blankSets = n => Array.from({length:n}, () => ({ weight:null, reps:null, done:false, failed:false }));
+  // warm-up sets ride in lift.sets with warmup:true; they never count toward
+  // progress, PRs, history, the chart or the Gym tab: only working sets do.
+  const isWarm = s => !!(s && s.warmup);
+  const workSets = l => (l.sets || []).filter(s => !isWarm(s));
+  const blankWarm = () => ({ weight:null, reps:null, done:false, failed:false, warmup:true });
+  const warmWeight = l => Math.max(0, Math.round((l.weight || 0) * 0.5 / 2.5) * 2.5);
   // a few past sessions so "history" has a real line to draw (top-set weight)
   const hist = (base, step, reps) => Array.from({length:6}, (_,i) => ({ w: base + i*step, r: reps }));
 
@@ -1173,6 +1187,7 @@
   // turns mint. Hit it exactly, still mint. Fall short on reps and it is a calm
   // amber, never a failure. A tapped "miss" is rose.
   function gradeSet(lift, set){
+    if (isWarm(set)) return set.failed ? 'failed' : set.done ? 'warm' : 'empty';
     if (set.failed) return 'failed';
     if (!set.done) return 'empty';
     const beatWeight = set.weight > lift.weight;
@@ -1183,6 +1198,7 @@
     return 'partial';
   }
   function statusWord(lift, set, kind){
+    if (kind === 'warm') return 'warm-up';
     if (kind === 'failed') return 'missed';
     if (kind === 'over'){ const d = set.reps - lift.targetReps; return d > 0 ? 'done · +' + d : 'done'; }
     if (kind === 'partial'){ const d = set.reps - lift.targetReps; return d < 0 ? 'partial · ' + d : 'partial'; }
@@ -1194,7 +1210,7 @@
   function progress(){
     let logged = 0, total = 0;
     LIFTS.filter(l => !l.hidden).forEach(l => {
-      l.sets.forEach(s => { total++; if (s.done || s.failed) logged++; });
+      workSets(l).forEach(s => { total++; if (s.done || s.failed) logged++; });
     });
     return { logged, total };
   }
@@ -1243,7 +1259,7 @@
     el.className = 'lift' + (conquered ? ' conquered' : '') + (celebratingIds.has(lift.id) ? ' celebrate' : '');
     el.dataset.id = lift.id;
     const unit = uLabel(lift.perHand);
-    const anyLogged = lift.sets.some(s => s.done || s.failed);
+    const anyLogged = workSets(lift).some(s => s.done || s.failed);
     const bump = lift.overload || null;
     const armed = !!bump && ((bump.weightKg || 0) > 0 || (bump.reps || 0) > 0);
     const goalMet = overloadGoalMet(lift);
@@ -1267,6 +1283,7 @@
         '<button class="chip" data-act="swap">' + SVG(ICON.swap) + 'swap</button>' +
         '<button class="chip" data-act="history">' + SVG(ICON.history) + 'history</button>' +
         '<button class="chip" data-act="tune">' + SVG(ICON.tune) + 'tune</button>' +
+        '<button class="chip chipWarm" data-act="warm" title="Add a warm-up set">+ warm-up</button>' +
         '<button class="' + starCls + '" data-act="star" aria-label="Progressive overload"' + (anyLogged ? ' disabled' : '') + '>' +
           '<span class="starDots" aria-hidden><span class="starDot"></span><span class="starDot"></span></span>' +
           '<span class="starGlyph" aria-hidden>&#9733;</span>' +
@@ -1275,7 +1292,8 @@
       '</div>' +
       '<div class="rows"></div>';
     const rows = el.querySelector('.rows');
-    lift.sets.forEach((set, i) => rows.appendChild(setRow(lift, set, i, unit)));
+    let workN = 0;
+    lift.sets.forEach((set, i) => rows.appendChild(setRow(lift, set, isWarm(set) ? -1 : workN++, unit)));
     el.querySelector('.lift-x').onclick = () => hideLift(lift.id);
     el.querySelector('.info').onclick = () => openInfo(lift);
     el.querySelector('.lift-name').onclick = () => startLiftRename(el, lift);
@@ -1283,6 +1301,12 @@
     el.querySelector('[data-act="swap"]').onclick = () => openSwap(lift);
     el.querySelector('[data-act="history"]').onclick = () => openOverload(lift);
     el.querySelector('[data-act="tune"]').onclick = () => openTune(lift);
+    el.querySelector('[data-act="warm"]').onclick = () => {
+      const n = lift.sets.filter(isWarm).length;
+      if (n >= 5) return;
+      lift.sets.splice(n, 0, blankWarm());   // after the other warm-ups, before the working sets
+      saveLog(); render();
+    };
     const starBtn = el.querySelector('[data-act="star"]');
     starBtn.onclick = () => { if (anyLogged) return; openOverloadCard(lift); };
     return el;
@@ -1294,13 +1318,14 @@
     const kind = gradeSet(lift, set);
     const logged = kind !== 'empty';
     const bump = lift.overload || null;
-    const w = set.weight ?? (lift.weight + (bump ? (bump.weightKg || 0) : 0));
-    const r = set.reps ?? (lift.targetReps + (bump ? (bump.reps || 0) : 0));
-    const roman = ['i','ii','iii','iv','v','vi','vii','viii','ix','x'][i] || (i+1);
+    const warm = isWarm(set);
+    const w = set.weight ?? (warm ? warmWeight(lift) : lift.weight + (bump ? (bump.weightKg || 0) : 0));
+    const r = set.reps ?? (warm ? Math.max(5, lift.targetReps) : lift.targetReps + (bump ? (bump.reps || 0) : 0));
+    const roman = warm ? 'W' : (['i','ii','iii','iv','v','vi','vii','viii','ix','x'][i] || (i+1));
     const row = document.createElement('div');
-    row.className = 'pill ' + kind;
+    row.className = 'pill ' + kind + (warm ? ' warmup' : '');
     row.innerHTML =
-      '<span class="pillIdx">' + roman + '</span>' +
+      '<button type="button" class="pillIdx pillIdxBtn" title="' + (warm ? 'Warm-up set: tap to make it a working set' : 'Working set: tap to make it a warm-up') + '">' + roman + '</button>' +
       '<span class="pillValue">' +
         '<input class="pillInput" type="text" inputmode="decimal" value="' + wDisp(w) + '" aria-label="weight">' +
         '<span class="pillUnit">' + unit + '</span>' +
@@ -1315,6 +1340,14 @@
     wIn.addEventListener('input', () => fit(wIn));
     rIn.addEventListener('input', () => fit(rIn));
     const group = row.querySelector('.pillGroup');
+    row.querySelector('.pillIdxBtn').onclick = () => {
+      // switch warm-up <-> working; warm-ups stay grouped at the top
+      const at = lift.sets.indexOf(set); if (at < 0) return;
+      lift.sets.splice(at, 1);
+      if (warm){ delete set.warmup; lift.sets.splice(lift.sets.filter(isWarm).length, 0, set); }
+      else { set.warmup = true; lift.sets.splice(lift.sets.filter(isWarm).length, 0, set); }
+      saveLog(); render();
+    };
     const commit = () => {
       const wv = wKg(parseFloat(wIn.value)), rv = Math.round(parseFloat(rIn.value));
       if (!isFinite(wv) || wv < 0 || wv > 1000) return;
@@ -1328,6 +1361,10 @@
       group.innerHTML = '<span class="pillStatus">' + (kind==='over' ? '<span class="pillPr">&#9733; </span>' : '') + word + '</span>' +
         '<button class="pillReset" title="Reset this set"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 5.5 A4 4 0 1 0 5.5 2.5"/><polyline points="2 2 3.5 5.5 7 4.5"/></svg></button>';
       group.querySelector('.pillReset').onclick = () => { set.done=false; set.failed=false; set.weight=null; set.reps=null; saveLog(); render(); if (typeof rcOnSetReset === 'function') rcOnSetReset(set); };
+    } else if (warm){
+      group.innerHTML = '<button class="pillHit">done &rarr;</button><button class="pillDrop" title="Remove this warm-up" aria-label="Remove this warm-up">&times;</button>';
+      group.querySelector('.pillHit').onclick = commit;
+      group.querySelector('.pillDrop').onclick = () => { const at = lift.sets.indexOf(set); if (at > -1) lift.sets.splice(at, 1); saveLog(); render(); };
     } else {
       group.innerHTML = '<button class="pillHit">hit it &rarr;</button><button class="pillMiss">miss</button>';
       group.querySelector('.pillHit').onclick = commit;
@@ -1440,7 +1477,7 @@
     const tail = rcNext(lift)
       ? 'I am resting ' + rcFmt(lift.rest ?? 150) + ' before my next set. Give me one specific cue to hit my next set clean, and tell me whether that rest is right for this lift.'
       : 'That was my last set of this lift. Tell me how it looks against my plan, and one thing to focus on next time.';
-    return 'I just did a set of ' + lift.name + ' (tier ' + lift.tier + '): ' + did + '. My plan is ' + plan + '. ' +
+    return 'I just did a ' + (isWarm(set) ? 'warm-up set' : 'set') + ' of ' + lift.name + ' (tier ' + lift.tier + '): ' + did + '. My plan is ' + plan + '. ' +
       tail + ' Keep it to two or three sentences, no preamble.' + (window.dashLang === 'pt' ? ' Reply in Brazilian Portuguese (pt-BR).' : '');
   }
   function rcAsk(){ if (!rcLift || !rcSet) return; window.open('https://claude.ai/new?q=' + encodeURIComponent(rcAskPrompt(rcLift, rcSet)), '_blank', 'noopener'); }
@@ -1611,13 +1648,14 @@
   const fmtN = n => (Math.round(n * 10) / 10).toString();
   const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
   function reshapeSets(lift, n){
+    const warm = lift.sets.filter(isWarm), work = workSets(lift);   // warm-ups are kept as they are
     let keep = n;
-    for (let i = lift.sets.length - 1; i >= n; i--){
-      if (lift.sets[i] && (lift.sets[i].done || lift.sets[i].failed)){ keep = i + 1; break; }
+    for (let i = work.length - 1; i >= n; i--){
+      if (work[i] && (work[i].done || work[i].failed)){ keep = i + 1; break; }
     }
     const out = [];
-    for (let i = 0; i < keep; i++) out.push(lift.sets[i] || { weight:null, reps:null, done:false, failed:false });
-    return out;
+    for (let i = 0; i < keep; i++) out.push(work[i] || { weight:null, reps:null, done:false, failed:false });
+    return warm.concat(out);
   }
   function openTune(lift){
     const unit = uLabel(lift.perHand);
@@ -1778,7 +1816,7 @@
     return set.weight === best.weight && set.reps > best.reps;
   }
   function isConquered(lift){
-    const rows = lift.sets || [];
+    const rows = workSets(lift);
     if (!rows.length) return false;
     if (!rows.every(s => s.done || s.failed)) return false;
     return rows.some(s => s.done && !s.failed && s.weight > 0 && s.reps > 0 && beatsPrevBest(lift, s));
@@ -1787,7 +1825,7 @@
     const b = lift.overload; if (!b) return false;
     const tW = lift.weight + (b.weightKg || 0);
     const tR = lift.targetReps + (b.reps || 0);
-    return lift.sets.some(s => s.done && !s.failed && s.weight >= tW && s.reps >= tR);
+    return workSets(lift).some(s => s.done && !s.failed && s.weight >= tW && s.reps >= tR);
   }
   function bumpLabel(b, perHand){
     const parts = [];
@@ -1798,7 +1836,7 @@
   const celebratingIds = new Set();
   let celebratedPrev = new Set();
   function isCompleted(lift){
-    const rows = lift.sets || [];
+    const rows = workSets(lift);
     return rows.length > 0 && rows.every(s => s.done && !s.failed);
   }
   function currentCelebrating(){
@@ -1833,22 +1871,22 @@
   function finishSession(){
     if (typeof rcDismiss === 'function') rcDismiss();   // ep4: a finished session has no set to rest for
     let lifts = 0, totalSets = 0; const prs = [];
-    const anyLogged = LIFTS.some(l => !l.hidden && l.sets.some(s => s.done || s.failed));
+    const anyLogged = LIFTS.some(l => !l.hidden && workSets(l).some(s => s.done || s.failed));
     if (!anyLogged){ if (DATA.active && confirm(wkT('No sets logged in this workout. End it anyway?'))){ wkEnd(0); saveLog(); render(); } return; }
     let durMs = 0;
     const toGym = [];   // the finished workout, copied into the Gym tab's data below
     LIFTS.filter(l => !l.hidden).forEach(lift => {
-      const logged = lift.sets.filter(s => s.done || s.failed);
+      const logged = workSets(lift).filter(s => s.done || s.failed);   // warm-ups never enter history or the Gym tab
       if (!logged.length) return;
-      const top = lift.sets.filter(s => s.done && !s.failed);
+      const top = workSets(lift).filter(s => s.done && !s.failed);
       if (top.length) toGym.push({ name: lift.name, targetReps: lift.targetReps, weight: lift.weight, sets: top.map(s => ({ weight: s.weight, reps: s.reps })) });
       const kg = top.length ? Math.max(...top.map(s => s.weight)) : lift.weight;
       const reps = top.length ? Math.max(...top.map(s => s.reps)) : 0;
-      const isPR = lift.sets.some(s => s.done && !s.failed && beatsPrevBest(lift, s));
+      const isPR = workSets(lift).some(s => s.done && !s.failed && beatsPrevBest(lift, s));
       lift.history = (lift.history || []).concat({ w: kg, r: reps, date: offsetDate(0), sets: logged.map(s => ({ r: s.reps || 0, fail: !!s.failed })) });
       if (top.length) lift.weight = kg;
       lift.overload = null;
-      lift.sets = blankSets(lift.targetSets);
+      lift.sets = lift.sets.filter(isWarm).map(blankWarm).concat(blankSets(lift.targetSets));   // keep the warm-up plan
       lifts++; totalSets += logged.length;
       if (isPR) prs.push({ name: lift.name, kg, perHand: lift.perHand });
     });
@@ -1887,7 +1925,7 @@
   finishBtn.onclick = finishSession;
   function paintFinish(){
     let logged = 0;
-    LIFTS.filter(l => !l.hidden).forEach(l => l.sets.forEach(s => { if (s.done || s.failed) logged++; }));
+    LIFTS.filter(l => !l.hidden).forEach(l => workSets(l).forEach(s => { if (s.done || s.failed) logged++; }));
     finishBtn.disabled = logged === 0;
     const cap = document.getElementById('finishCap');
     cap.classList.remove('saved');
@@ -2059,9 +2097,9 @@
       kg: s.w,
       sets: s.sets || Array.from({ length: Math.max(1, lift.targetSets) }, () => ({ r: s.r }))
     }));
-    const logged = lift.sets.filter(s => s.done || s.failed);
+    const logged = workSets(lift).filter(s => s.done || s.failed);
     if (logged.length){
-      const top = lift.sets.filter(s => s.done && !s.failed);
+      const top = workSets(lift).filter(s => s.done && !s.failed);
       sessions.push({
         date: offsetDate(0),
         kg: top.length ? Math.max(...top.map(s => s.weight)) : lift.weight,
@@ -2394,7 +2432,7 @@
     const lifts = (day.lifts || []).filter(l => !l.hidden);
     if (!lifts.length) return { kind:'empty', logged:0, total:0, count:0 };
     let logged = 0, total = 0;
-    lifts.forEach(l => l.sets.forEach(s => { total++; if (s.done || s.failed) logged++; }));
+    lifts.forEach(l => workSets(l).forEach(s => { total++; if (s.done || s.failed) logged++; }));
     let kind = 'ready';
     if (total > 0 && logged >= total) kind = 'done';
     else if (logged > 0) kind = 'progress';
@@ -2642,7 +2680,7 @@
   function wkDay(){ const a = DATA.active; return (a && DATA.days.find(d => d.id === a.dayId)) || null; }
   function wkLogged(){
     const d = wkDay(); if (!d) return 0;
-    let n = 0; d.lifts.filter(l => !l.hidden).forEach(l => l.sets.forEach(s => { if (s.done || s.failed) n++; }));
+    let n = 0; d.lifts.filter(l => !l.hidden).forEach(l => workSets(l).forEach(s => { if (s.done || s.failed) n++; }));
     return n;
   }
   function wkStart(){
