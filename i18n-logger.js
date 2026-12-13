@@ -2,6 +2,8 @@
    Lift names and day names stay as written: they are the user's own labels. */
 (function () {
   var exact = {
+    'Saved to the Gym tab': 'Salvo na aba Academia',
+    'Saved here. The Gym tab gets it when you are back online.': 'Salvo aqui. A aba Academia recebe quando você estiver online.',
     /* workout timer + rename */
     'Ready when you are': 'Quando estiver pronto',
     'Start workout': 'Iniciar treino',

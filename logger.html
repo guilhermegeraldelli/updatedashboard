@@ -1835,10 +1835,12 @@
     const anyLogged = LIFTS.some(l => !l.hidden && l.sets.some(s => s.done || s.failed));
     if (!anyLogged){ if (DATA.active && confirm(wkT('No sets logged in this workout. End it anyway?'))){ wkEnd(0); saveLog(); render(); } return; }
     let durMs = 0;
+    const toGym = [];   // the finished workout, copied into the Gym tab's data below
     LIFTS.filter(l => !l.hidden).forEach(lift => {
       const logged = lift.sets.filter(s => s.done || s.failed);
       if (!logged.length) return;
       const top = lift.sets.filter(s => s.done && !s.failed);
+      if (top.length) toGym.push({ name: lift.name, targetReps: lift.targetReps, weight: lift.weight, sets: top.map(s => ({ weight: s.weight, reps: s.reps })) });
       const kg = top.length ? Math.max(...top.map(s => s.weight)) : lift.weight;
       const reps = top.length ? Math.max(...top.map(s => s.reps)) : 0;
       const isPR = lift.sets.some(s => s.done && !s.failed && beatsPrevBest(lift, s));
@@ -1853,6 +1855,7 @@
     durMs = wkEnd(totalSets);
     saveLog(); render();
     showCelebration(lifts, totalSets, prs, durMs);
+    storeInGym({ day: activeDay().name, date: offsetDate(0), at: new Date().toISOString(), lifts: toGym });
   }
   function showCelebration(lifts, totalSets, prs, durMs){
     const cele = document.getElementById('cele');
@@ -2768,6 +2771,87 @@
     } catch(e){ return n; }
   }
 
+  // ====================================================================
+  // FINISHED WORKOUT -> GYM TAB. Every set you finish here is also written
+  // into the Gym tab's data (po_coach_v1 logs + the "workout done" stamp), on
+  // this device and in the cloud row "po-coach", so the Gym tab's history,
+  // today's workout, past workouts and the dashboard's "Log today's gym"
+  // reminder all see it. Lifts are matched by name (on the same-named day
+  // first); a lift the Gym has never seen is added to that day. If the cloud
+  // can't be reached, the workout waits in a queue and is sent on next open.
+  // ====================================================================
+  const GYM_QUEUE = 'vitality.logger.toGym';     // device-only queue (not a synced key)
+  function gymSlug(s){ return String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'day'; }
+  function applyWorkoutToGym(st, done, w){
+    if (!st || typeof st !== 'object') return 0;
+    st.exercises = Array.isArray(st.exercises) ? st.exercises : [];
+    st.days = Array.isArray(st.days) ? st.days : [];
+    st.logs = (st.logs && typeof st.logs === 'object') ? st.logs : {};
+    const toLb = st.units === 'lb';
+    const dkey = String(w.day).trim().toLowerCase();
+    let day = st.days.find(d => String(d.name).trim().toLowerCase() === dkey);
+    let n = 0;
+    w.lifts.forEach(l => {
+      const key = String(l.name).trim().toLowerCase();
+      const same = st.exercises.filter(e => String(e.name).trim().toLowerCase() === key);
+      let ex = (day && same.find(e => e.day === day.id)) || same[0];
+      if (!ex){
+        if (!day){ day = { id: gymSlug(w.day) + '-' + Date.now().toString(36), name: w.day }; st.days.push(day); }
+        const gym = (st.gyms && st.gyms[0] && st.gyms[0].id) || st.filterGym || 'gym';
+        ex = { id: 'ex_' + Date.now() + '_' + Math.floor(Math.random() * 9999), day: day.id, gym, name: l.name, bw: false,
+               step: 2.5, repMin: l.targetReps || 6, repMax: (l.targetReps || 6) + 4, startWeight: l.weight || 0 };
+        st.exercises.push(ex);
+      }
+      const list = st.logs[ex.id] = Array.isArray(st.logs[ex.id]) ? st.logs[ex.id] : [];
+      l.sets.forEach(s => {
+        const wt = toLb ? Math.round(s.weight / 0.45359237 * 2) / 2 : s.weight;
+        list.push({ date: w.at, reps: s.reps, weight: wt }); n++;
+      });
+    });
+    if (n && done) done[w.date] = w.at;
+    return n;
+  }
+  async function pushWorkoutToGymCloud(w){
+    const S = window.DASH_SUPA; if (!S) return false;
+    const H = { apikey: S.key, Authorization: 'Bearer ' + S.key, 'Content-Type': 'application/json' };
+    const r = await fetch(S.url + '/rest/v1/app_state?select=data&key=eq.po-coach', { headers: H, cache: 'no-store' });
+    if (!r.ok) return false;
+    const rows = await r.json();
+    const data = (rows[0] && rows[0].data) || {};
+    if (!data.po_coach_v1) return true;          // no Gym data in the cloud: nothing to add to
+    data.po_coach_workout_done = data.po_coach_workout_done || {};
+    applyWorkoutToGym(data.po_coach_v1, data.po_coach_workout_done, w);
+    const p = await fetch(S.url + '/rest/v1/app_state?on_conflict=key', { method: 'POST',
+      headers: Object.assign({ Prefer: 'resolution=merge-duplicates' }, H),
+      body: JSON.stringify({ key: 'po-coach', data, updated_at: new Date().toISOString() }) });
+    return p.ok;
+  }
+  function gymQueue(){ try { return JSON.parse(localStorage.getItem(GYM_QUEUE) || '[]') || []; } catch(e){ return []; } }
+  async function flushGymQueue(){
+    const q = gymQueue(); if (!q.length) return;
+    const left = [];
+    for (const w of q){ let ok = false; try { ok = await pushWorkoutToGymCloud(w); } catch(e){} if (!ok) left.push(w); }
+    try { if (left.length) localStorage.setItem(GYM_QUEUE, JSON.stringify(left)); else localStorage.removeItem(GYM_QUEUE); } catch(e){}
+  }
+  function storeInGym(w){
+    if (!w.lifts.length) return;
+    let n = 0;
+    try {                                         // this device's copy (the dashboard reminder reads it too)
+      const st = JSON.parse(localStorage.getItem('po_coach_v1') || 'null');
+      const done = JSON.parse(localStorage.getItem('po_coach_workout_done') || '{}') || {};
+      if (st){ n = applyWorkoutToGym(st, done, w); localStorage.setItem('po_coach_v1', JSON.stringify(st)); }
+      else n = w.lifts.reduce((a, l) => a + l.sets.length, 0);
+      if (n){ done[w.date] = w.at; localStorage.setItem('po_coach_workout_done', JSON.stringify(done)); }
+    } catch(e){}
+    const q = gymQueue(); q.push(w);
+    try { localStorage.setItem(GYM_QUEUE, JSON.stringify(q)); } catch(e){}
+    flushGymQueue().then(() => {
+      const sent = !gymQueue().length;
+      lgToast(sent ? wkT('Saved to the Gym tab') + ' &middot; <b>' + n + '</b> ' + esc(wkT(n === 1 ? 'set' : 'sets'))
+                   : wkT('Saved here. The Gym tab gets it when you are back online.'));
+    });
+  }
+
   // @episode-start:logger
   // bottom actions + boot
   document.getElementById('libOpen').onclick = openLibrary;
@@ -2797,6 +2881,7 @@
 
   celebratedPrev = currentCelebrating();
   render();
+  setTimeout(flushGymQueue, 1500);
   // @episode-end:logger
 
   // @episode-start:session
