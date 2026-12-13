@@ -1,0 +1,1066 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#07070c">
+<title>Nova Studio</title>
+
+<!-- Import map: lets us write `import * as THREE from 'three'` and load it from a CDN. No install needed. -->
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
+</script>
+
+<!-- =====================================================================
+     PAGE STYLES — dark, calm, premium. One accent color (--accent),
+     slow easing (--ease) and a springy overshoot (--spring).
+     ===================================================================== -->
+<style>
+:root{
+  --bg:#07070c; --panel:rgba(255,255,255,.035); --panel2:rgba(255,255,255,.065);
+  --line:rgba(255,255,255,.08); --text:#ecebf5; --muted:#9795aa;
+  --a:#22d3ee; --b:#8b5cf6; --c:#f472b6; --accent:#22d3ee; --nv-glow:#8b5cf6;
+  --ease:cubic-bezier(.22,1,.36,1); --spring:cubic-bezier(.34,1.56,.64,1);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);
+  font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+body{min-height:100vh;background:radial-gradient(1100px 560px at 50% -12%,color-mix(in oklab,var(--b) 16%,transparent),transparent 60%),var(--bg)}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* ---------- Sticky tab bar ---------- */
+.bar{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:6px;
+  padding:10px max(14px,env(safe-area-inset-left));padding-top:max(10px,env(safe-area-inset-top));
+  background:rgba(7,7,12,.72);backdrop-filter:blur(18px) saturate(140%);-webkit-backdrop-filter:blur(18px) saturate(140%);
+  border-bottom:1px solid var(--line)}
+.back{color:var(--muted);text-decoration:none;font-size:13px;padding:8px 10px;border-radius:10px;white-space:nowrap}
+.back:hover{color:var(--text);background:var(--panel)}
+.tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;flex:1}
+.tabs::-webkit-scrollbar{display:none}
+.tab{white-space:nowrap;background:none;border:0;padding:9px 14px;border-radius:11px;color:var(--muted);font-size:14px;
+  transition:color .5s var(--ease),background .5s var(--ease)}
+.tab:hover{color:var(--text)}
+.tab[aria-selected="true"]{color:var(--text);background:var(--panel2);box-shadow:inset 0 0 0 1px var(--line)}
+.copyall{white-space:nowrap;border:0;padding:9px 16px;border-radius:999px;font-weight:650;font-size:13.5px;color:#0a0a10;
+  background:linear-gradient(135deg,#fff,var(--accent));box-shadow:0 0 0 1px rgba(255,255,255,.25),0 10px 30px -8px var(--accent);
+  transition:transform .5s var(--spring)}
+.copyall:hover{transform:translateY(-1px) scale(1.04)}
+
+main{max-width:1120px;margin:0 auto;padding:26px 18px 90px}
+h1,h2{font-family:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;font-style:italic;font-weight:400;letter-spacing:-.01em}
+h1{font-size:34px;margin:6px 0 2px}
+h2{font-size:28px;margin:54px 0 2px}
+.sub{color:var(--muted);margin:0 0 18px;font-size:14px;max-width:640px}
+
+/* ---------- Tab 1: palette swatches + stage ---------- */
+.swatches{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.sw{display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--panel);padding:5px 12px 5px 5px;
+  border-radius:999px;font-size:13px;color:var(--muted);transition:all .5s var(--ease)}
+.sw i{width:20px;height:20px;border-radius:50%}
+.sw:hover{color:var(--text)}
+.sw[aria-pressed="true"]{color:var(--text);border-color:rgba(255,255,255,.28);background:var(--panel2)}
+
+.stage{position:relative;height:min(520px,68vh);border-radius:28px;overflow:hidden;border:1px solid var(--line);
+  background:radial-gradient(60% 70% at 50% 42%,color-mix(in oklab,var(--b) 22%,#0b0a18),#06060b 75%);cursor:crosshair}
+#novaFx{position:absolute!important;inset:0}            /* the element the CSS animation kit plays on */
+#novaFx canvas{display:block;width:100%;height:100%}
+.nova-label{position:absolute;left:0;right:0;bottom:22px;text-align:center;pointer-events:none}
+.nova-label b{display:block;font:italic 400 32px/1.1 "Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif}
+.nova-label span{font-size:11px;letter-spacing:.26em;text-transform:uppercase;color:var(--muted)}
+.dock .stage{height:250px;border-radius:22px 22px 0 0;border-bottom:0}
+.dock .nova-label{display:none}
+
+/* ---------- Kit cards ---------- */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:12px}
+.card{position:relative;border:1px solid var(--line);background:var(--panel);border-radius:18px;padding:14px;cursor:pointer;
+  transition:transform .6s var(--spring),border-color .5s var(--ease),background .5s var(--ease)}
+.card:hover{transform:translateY(-3px);border-color:rgba(255,255,255,.18);background:var(--panel2)}
+.card:active{transform:translateY(0) scale(.98)}
+.prev{height:96px;display:grid;place-items:center;margin-bottom:10px;border-radius:12px;
+  background:radial-gradient(circle at 50% 45%,rgba(255,255,255,.05),transparent 70%)}
+.mini{position:relative;width:42px;height:42px;display:grid;place-items:center}
+.mini i{width:30px;height:30px;transform:rotate(45deg);border-radius:7px;
+  background:linear-gradient(135deg,var(--a),var(--b) 55%,var(--c));box-shadow:0 0 18px -4px var(--b)}
+.card-name{font-size:14px;font-weight:550}
+.card-hint{font-size:12px;color:var(--muted)}
+.chip{position:absolute;top:10px;right:10px;z-index:2;font-size:11px;padding:3px 10px;border-radius:999px;
+  border:1px solid var(--line);background:rgba(0,0,0,.4);color:var(--muted);transition:all .4s var(--ease)}
+.chip:hover{color:var(--text);border-color:var(--accent)}
+.facecv{width:96px;height:96px;border-radius:50%;
+  background:radial-gradient(circle at 40% 35%,color-mix(in oklab,var(--b) 45%,#111),#0b0a14 72%);box-shadow:inset 0 0 0 1px var(--line)}
+
+/* ---------- Labs (tabs 2 + 3) ---------- */
+.lab{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:18px;align-items:start}
+@media (max-width:880px){.lab{grid-template-columns:1fr}}
+.side{border:1px solid var(--line);background:var(--panel);border-radius:22px;padding:18px;display:flex;flex-direction:column;gap:18px;position:sticky;top:76px}
+.ctl>label,.ctl>.lbl{display:flex;justify-content:space-between;font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-bottom:8px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{border:1px solid var(--line);background:none;padding:6px 11px;border-radius:10px;font-size:13px;color:var(--muted);transition:all .4s var(--ease)}
+.seg button:hover{color:var(--text)}
+.seg button[aria-pressed="true"]{color:var(--text);background:var(--panel2);border-color:rgba(255,255,255,.24)}
+.dots{display:flex;flex-wrap:wrap;gap:8px}
+.dotbtn{width:26px;height:26px;border-radius:50%;border:2px solid transparent;box-shadow:0 0 0 1px var(--line);transition:transform .5s var(--spring)}
+.dotbtn:hover{transform:scale(1.12)}
+.dotbtn[aria-pressed="true"]{border-color:#fff}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.field{width:100%;background:rgba(0,0,0,.3);border:1px solid var(--line);border-radius:12px;color:var(--text);padding:10px 12px;font:inherit;font-size:13.5px;resize:vertical}
+.field:focus{outline:none;border-color:color-mix(in oklab,var(--accent) 60%,transparent)}
+.toggles{display:flex;flex-direction:column;gap:8px;font-size:14px}
+.toggles label{display:flex;gap:10px;align-items:center;cursor:pointer}
+.toggles input{accent-color:var(--accent);width:16px;height:16px}
+.btn{border:1px solid var(--line);background:var(--panel2);padding:10px 14px;border-radius:12px;font-weight:550;font-size:14px;transition:transform .5s var(--spring),background .4s}
+.btn:hover{transform:translateY(-1px)}
+.btn.primary{background:var(--accent);color:#0a0a10;border-color:transparent;box-shadow:0 10px 28px -12px var(--accent)}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.preview-frame{width:100%;height:380px;border:1px solid var(--line);border-radius:22px;background:#0b0b12;display:block}
+
+/* ---------- Toast ---------- */
+.toast{position:fixed;left:50%;bottom:28px;z-index:100;transform:translate(-50%,24px);opacity:0;pointer-events:none;
+  background:#15141f;border:1px solid var(--line);padding:10px 18px;border-radius:999px;font-size:14px;
+  box-shadow:0 18px 40px -16px #000;transition:transform .6s var(--spring),opacity .4s var(--ease)}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+
+/* ---------- Reduced motion: no looping animation anywhere ---------- */
+@media (prefers-reduced-motion: reduce){
+  .prev *,.prev *::before,.prev *::after{animation:none!important}
+  *{transition-duration:.01ms!important}
+}
+</style>
+
+<!-- =====================================================================
+     CHAT BOX STYLES — this exact block is what "Copy this chat box CSS"
+     exports (plus your current settings). Everything is driven by
+     --cb-* custom properties, so the live box and the export match.
+     ===================================================================== -->
+<style id="cbBase">
+.cb{
+  --cb-accent:#8b7cff; --cb-radius:18px;
+  --cb-bubble-bg:rgba(255,255,255,.06); --cb-bubble-border:1px solid rgba(255,255,255,.12);
+  --cb-bubble-shadow:0 8px 30px rgba(0,0,0,.25); --cb-blur:14px;
+  --cb-think-anim:cb-dots; --cb-think-w:7px; --cb-think-h:7px; --cb-think-r:50%;
+  --cb-think-bg:var(--cb-accent); --cb-think-extra:inline-block; --cb-think-dur:1.2s;
+  --cb-reveal:word-rise; /* read by JS: fade | word-rise | typewriter */
+  display:flex;flex-direction:column;height:520px;overflow:hidden;color:#e9e8f2;
+  font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;
+  background:linear-gradient(180deg,#0f0e17,#0b0a12);border:1px solid rgba(255,255,255,.08);
+  border-radius:calc(var(--cb-radius) + 8px);
+}
+.cb-head{display:flex;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid rgba(255,255,255,.07)}
+.cb-head b{display:block;font-weight:600}
+.cb-head small{color:rgba(255,255,255,.5);font-size:12px}
+.cb-av{width:30px;height:30px;border-radius:9px;transform:rotate(45deg) scale(.8);
+  background:linear-gradient(135deg,#fff,var(--cb-accent));box-shadow:0 0 18px -2px var(--cb-accent)}
+.cb-log{flex:1;overflow-y:auto;padding:18px;display:flex;flex-direction:column;gap:12px;scroll-behavior:smooth}
+.cb-msg{max-width:80%;padding:11px 15px;border-radius:var(--cb-radius);animation:cb-in .6s cubic-bezier(.22,1,.36,1) both;overflow-wrap:anywhere}
+.cb-msg.bot{align-self:flex-start;background:var(--cb-bubble-bg);border:var(--cb-bubble-border);box-shadow:var(--cb-bubble-shadow);
+  -webkit-backdrop-filter:blur(var(--cb-blur));backdrop-filter:blur(var(--cb-blur));border-bottom-left-radius:6px}
+.cb-msg.me{align-self:flex-end;background:var(--cb-accent);color:#0b0b12;border-bottom-right-radius:6px}
+@keyframes cb-in{from{opacity:0;transform:translateY(10px) scale(.97)}to{opacity:1;transform:none}}
+/* Thinking indicator: one markup, four looks (switched by --cb-think-*) */
+.cb-think{display:inline-flex;gap:5px;align-items:center;height:20px;padding:0 2px}
+.cb-think i{display:inline-block;width:var(--cb-think-w);height:var(--cb-think-h);border-radius:var(--cb-think-r);
+  background:var(--cb-think-bg);background-size:220% 100%;animation:var(--cb-think-anim) var(--cb-think-dur) ease-in-out infinite}
+.cb-think i+i{display:var(--cb-think-extra)}
+.cb-think i:nth-child(2){animation-delay:.15s}
+.cb-think i:nth-child(3){animation-delay:.3s}
+@keyframes cb-dots{0%,80%,100%{transform:translateY(0);opacity:.45}40%{transform:translateY(-6px);opacity:1}}
+@keyframes cb-bars{0%,100%{transform:scaleY(.35);opacity:.6}50%{transform:scaleY(1);opacity:1}}
+@keyframes cb-pulse{0%,100%{transform:scale(.55);opacity:.3}50%{transform:scale(1.15);opacity:1}}
+@keyframes cb-shimmer{0%{background-position:160% 0}100%{background-position:-60% 0}}
+/* Text reveals */
+.cb-reveal-fade{animation:cb-fade .8s ease both}
+@keyframes cb-fade{from{opacity:0;filter:blur(4px)}to{opacity:1;filter:none}}
+.cb-w{display:inline-block;animation:cb-rise .6s cubic-bezier(.34,1.56,.64,1) both}
+@keyframes cb-rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.cb-caret::after{content:"";display:inline-block;width:2px;height:1em;margin-left:2px;vertical-align:-2px;background:var(--cb-accent);animation:cb-blink 1s steps(1) infinite}
+@keyframes cb-blink{50%{opacity:0}}
+/* Suggestions + input */
+.cb-sugg{display:flex;gap:6px;flex-wrap:wrap;padding:0 14px 10px}
+.cb-sugg button{font:inherit;font-size:12.5px;color:rgba(255,255,255,.75);background:none;cursor:pointer;
+  border:1px solid rgba(255,255,255,.12);border-radius:999px;padding:5px 11px}
+.cb-sugg button:hover{border-color:var(--cb-accent);color:#fff}
+.cb-form{display:flex;gap:8px;padding:12px;border-top:1px solid rgba(255,255,255,.07)}
+.cb-input{flex:1;min-width:0;font:inherit;color:inherit;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);
+  border-radius:calc(var(--cb-radius) - 4px);padding:11px 14px}
+.cb-input:focus{outline:none;border-color:var(--cb-accent)}
+.cb-send{font:inherit;font-weight:600;border:0;cursor:pointer;color:#0b0b12;background:var(--cb-accent);
+  border-radius:calc(var(--cb-radius) - 4px);padding:0 18px}
+.cb-send:disabled{opacity:.5;cursor:default}
+@media (prefers-reduced-motion: reduce){.cb *,.cb *::before,.cb *::after{animation:none!important}}
+</style>
+</head>
+<body>
+
+<!-- ======================= STICKY TAB BAR ======================= -->
+<nav class="bar">
+  <a class="back" href="index.html">← Dashboard</a>
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" data-tab="avatar" aria-selected="true">Avatar + Animations</button>
+    <button class="tab" role="tab" data-tab="chat" aria-selected="false">Chat Box Lab</button>
+    <button class="tab" role="tab" data-tab="loader" aria-selected="false">Cozy Loader</button>
+  </div>
+  <button class="copyall" id="copyAll" title="Copy this whole page's source">Copy everything</button>
+</nav>
+
+<main>
+  <!-- ======================= TAB 1: AVATAR ======================= -->
+  <section class="panel" id="avatar">
+    <h1>Meet Nova</h1>
+    <p class="sub">A glass companion that follows your cursor, blinks, breathes and reacts. Pick a palette, then play animations and expressions on it below.</p>
+    <div class="swatches" id="swatches"></div>
+    <div id="novaHome">
+      <div class="stage" id="novaStage">
+        <div id="novaFx"></div>
+        <div class="nova-label"><b>Nova</b><span>your companion</span></div>
+      </div>
+    </div>
+
+    <h2>Animation kit</h2>
+    <p class="sub">15 pure-CSS animations. Click a card to play it on Nova; "copy" grabs its self-contained CSS.</p>
+    <div class="grid" id="animGrid"></div>
+
+    <h2>Expression kit</h2>
+    <p class="sub">Click to play on Nova. "copy" hands you the JS to drive it from any app, including a worked AI-reply example.</p>
+    <div class="grid" id="exprGrid"></div>
+  </section>
+
+  <!-- ======================= TAB 2: CHAT BOX LAB ======================= -->
+  <section class="panel" id="chat" hidden>
+    <h1>Chat box lab</h1>
+    <p class="sub">A live AI-coach chat. Every option writes a CSS custom property, so what you see is exactly what you copy. Nova's face reacts to each reply.</p>
+    <div class="lab">
+      <div>
+        <div class="dock" id="novaDock"></div>
+        <div class="cb" id="cb">
+          <div class="cb-head"><span class="cb-av"></span><div><b>Nova</b><small>AI coach · online</small></div></div>
+          <div class="cb-log" id="cbLog" aria-live="polite"></div>
+          <div class="cb-sugg" id="cbSugg"></div>
+          <form class="cb-form" id="cbForm">
+            <input class="cb-input" id="cbInput" placeholder="Tell Nova how today's going…" autocomplete="off">
+            <button class="cb-send" id="cbSend">Send</button>
+          </form>
+        </div>
+      </div>
+      <aside class="side" id="cbSide"></aside>
+    </div>
+  </section>
+
+  <!-- ======================= TAB 3: COZY LOADER ======================= -->
+  <section class="panel" id="loader" hidden>
+    <h1>Cozy loader lab</h1>
+    <p class="sub">A playful "pop" loading card with overshoot easing. Edit it on the right; the preview is the exact file you copy.</p>
+    <div class="lab">
+      <iframe class="preview-frame" id="czFrame" title="Loader preview" sandbox="allow-scripts"></iframe>
+      <aside class="side" id="czSide"></aside>
+    </div>
+  </section>
+</main>
+
+<div class="toast" id="toast" role="status"></div>
+
+<!-- Snapshot of the page source BEFORE any script changes the DOM (used by "Copy everything"). -->
+<script>window.__SRC = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;</script>
+
+<script type="module">
+import * as THREE from 'three';
+
+/* =====================================================================
+   0. TINY HELPERS
+   ===================================================================== */
+const $ = (sel, el = document) => el.querySelector(sel);
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+// Small toast message at the bottom of the screen
+let toastTimer;
+function toast(msg) {
+  const el = $('#toast');
+  el.textContent = msg; el.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 1900);
+}
+
+// Copy text: try the modern clipboard API, fall back to a hidden <textarea>
+async function copyText(text, msg = 'Copied to clipboard ✓') {
+  let ok = false;
+  try { await navigator.clipboard.writeText(text); ok = true; }
+  catch (e) {
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.setAttribute('readonly', '');
+    ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+    document.body.appendChild(ta); ta.select();
+    try { ok = document.execCommand('copy'); } catch (_) {}
+    ta.remove();
+  }
+  toast(ok ? msg : 'Copy failed — your browser blocked it');
+}
+
+// "#22d3ee" + alpha -> "rgba(...)"
+function hexA(hex, a) {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`;
+}
+
+/* =====================================================================
+   1. TABS (+ moving Nova into the chat lab so you can see her react)
+   ===================================================================== */
+const TAB_IDS = ['avatar', 'chat', 'loader'];
+function showTab(id) {
+  if (!TAB_IDS.includes(id)) id = 'avatar';
+  document.querySelectorAll('.tab').forEach(t => t.setAttribute('aria-selected', String(t.dataset.tab === id)));
+  TAB_IDS.forEach(t => { $('#' + t).hidden = t !== id; });
+  $(id === 'chat' ? '#novaDock' : '#novaHome').appendChild($('#novaStage')); // the WebGL canvas survives the move
+  history.replaceState(null, '', '#' + id);
+}
+document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => showTab(t.dataset.tab)));
+$('#copyAll').addEventListener('click', () => copyText(window.__SRC, 'Whole page source copied ✓'));
+
+/* =====================================================================
+   2. NOVA — THE 3D AVATAR
+   ===================================================================== */
+const stage = $('#novaStage');
+const fx = $('#novaFx');
+
+// Renderer + camera
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.1;
+fx.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 100);
+camera.position.set(0, 0, 6.2);
+
+let pal = { a: '#22d3ee', b: '#8b5cf6', c: '#f472b6' };   // current palette
+
+// --- 2a. Cosmic backdrop: drawn on a canvas, shown on a plane behind Nova.
+//         (It's opaque, so the glass gem can refract it.)
+const bgCanvas = document.createElement('canvas');
+bgCanvas.width = 1024; bgCanvas.height = 640;
+const bgTex = new THREE.CanvasTexture(bgCanvas);
+bgTex.colorSpace = THREE.SRGBColorSpace;
+const backdrop = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: bgTex, toneMapped: false, depthWrite: false }));
+backdrop.position.z = -4;
+scene.add(backdrop);
+
+function drawBackdrop() {
+  const g = bgCanvas.getContext('2d'), w = 1024, h = 640;
+  g.fillStyle = '#05050a'; g.fillRect(0, 0, w, h);
+  let gr = g.createRadialGradient(w / 2, h * .45, 0, w / 2, h * .45, h * .8);
+  gr.addColorStop(0, hexA(pal.b, .42)); gr.addColorStop(.45, hexA(pal.a, .08)); gr.addColorStop(1, 'rgba(5,5,10,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  gr = g.createRadialGradient(w * .78, h * .22, 0, w * .78, h * .22, h * .5);
+  gr.addColorStop(0, hexA(pal.c, .16)); gr.addColorStop(1, 'rgba(5,5,10,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;   // seeded random = same stars every time
+  for (let i = 0; i < 160; i++) {
+    g.fillStyle = `rgba(255,255,255,${.15 + rnd() * .55})`;
+    g.beginPath(); g.arc(rnd() * w, rnd() * h, rnd() * 1.3 + .2, 0, 7); g.fill();
+  }
+  bgTex.needsUpdate = true;
+}
+
+// --- 2b. Procedural environment (no image downloads): a gradient sky + a
+//         few bright "light panels", baked into a reflection map with PMREM.
+const pmrem = new THREE.PMREMGenerator(renderer);
+let envRT = null;
+function buildEnv() {
+  const env = new THREE.Scene();
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(10, 48, 24), new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    uniforms: { ca: { value: new THREE.Color(pal.a) }, cb: { value: new THREE.Color(pal.b) }, cc: { value: new THREE.Color(pal.c) } },
+    vertexShader: `varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+    fragmentShader: `uniform vec3 ca, cb, cc; varying vec3 vP;
+      void main(){
+        float y = vP.y * .5 + .5;
+        float x = atan(vP.z, vP.x) / 6.2831 + .5;
+        vec3 col = mix(cc, cb, smoothstep(0.0, .55, y));      // pink at the bottom -> violet
+        col = mix(col, ca, smoothstep(.45, 1.0, y));          // -> cyan at the top
+        col *= .35 + .65 * (.5 + .5 * sin(x * 12.566));       // soft vertical bands = iridescent streaks
+        gl_FragColor = vec4(col * 1.3, 1.0);
+      }`
+  }));
+  env.add(sky);
+  const panel = (x, y, z, w, h, i) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(i, i, i), side: THREE.DoubleSide }));
+    m.position.set(x, y, z); m.lookAt(0, 0, 0); env.add(m);
+  };
+  panel(0, 6, 3, 6, 2, 4); panel(-6, 1, 2, 2, 5, 2.5); panel(6, -1, -2, 2, 5, 2); panel(0, -5, -4, 5, 1.5, 1.4);
+  const next = pmrem.fromScene(env, 0.02);
+  if (envRT) envRT.dispose();
+  envRT = next;
+  scene.environment = envRT.texture;
+}
+
+// --- 2c. Nova's body. `root` takes the tilt/breathe/bounce; `gem` spins inside it.
+const root = new THREE.Group();
+scene.add(root);
+
+const gemMat = new THREE.MeshPhysicalMaterial({
+  color: 0xffffff, metalness: 0, roughness: .06,
+  transmission: 1, thickness: 1.4, ior: 1.45,           // glass
+  iridescence: 1, iridescenceIOR: 1.35, iridescenceThicknessRange: [120, 900],   // soap-bubble sheen
+  clearcoat: 1, clearcoatRoughness: .05, envMapIntensity: 1.25,
+  attenuationDistance: 2.2, flatShading: true,
+  emissive: 0x000000, emissiveIntensity: .05
+});
+const gem = new THREE.Mesh(new THREE.OctahedronGeometry(1.15, 0), gemMat);
+root.add(gem);
+
+
+// Soft round glow texture, reused for the inner glow and the particles
+function makeGlowTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d');
+  const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.35, 'rgba(255,255,255,.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(c);
+}
+const glowTex = makeGlowTexture();
+
+// Inner glow "sphere" (a soft additive sprite drawn over the gem)
+const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: pal.b, transparent: true, opacity: .5, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false }));
+glow.scale.setScalar(3); glow.renderOrder = 5;
+root.add(glow);
+
+// Halo of ~70 drifting particles
+const N = 70;
+const pPos = new Float32Array(N * 3);
+const P = Array.from({ length: N }, () => ({
+  r: 1.7 + Math.random() * 1.1, a: Math.random() * Math.PI * 2, y: (Math.random() - .5) * 2.4,
+  s: (.05 + Math.random() * .12) * (Math.random() < .5 ? -1 : 1), ph: Math.random() * 6.28, f: .4 + Math.random() * .6
+}));
+const pGeo = new THREE.BufferGeometry();
+pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+const pMat = new THREE.PointsMaterial({ map: glowTex, color: pal.a, size: .16, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false });
+scene.add(new THREE.Points(pGeo, pMat));
+
+// A light for crisp facet highlights
+const key = new THREE.DirectionalLight(0xffffff, 1.2); key.position.set(3, 4, 5); scene.add(key);
+
+// --- 2d. The face: drawn on a 2D canvas, shown on a plane IN FRONT of the gem.
+//         depthTest:false + high renderOrder = it is never clipped by the glass.
+const faceCanvas = document.createElement('canvas');
+faceCanvas.width = faceCanvas.height = 512;
+const fctx = faceCanvas.getContext('2d');
+const faceTex = new THREE.CanvasTexture(faceCanvas);
+faceTex.colorSpace = THREE.SRGBColorSpace;
+const face = new THREE.Mesh(new THREE.PlaneGeometry(1.75, 1.75),
+  new THREE.MeshBasicMaterial({ map: faceTex, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }));
+face.position.z = .95; face.renderOrder = 999;
+root.add(face);
+
+/* drawFace — every expression is just a few strokes/shapes.
+   (ctx, size, expression, blink 0..1, gaze x/y in px, time, glow tint) */
+function drawFace(ctx, size, expr, blink = 0, gx = 0, gy = 0, t = 0, tint = '#f472b6') {
+  ctx.clearRect(0, 0, size, size);
+  ctx.save(); ctx.scale(size / 512, size / 512);          // draw on a 512 grid, whatever the canvas size
+  const W = '#ffffff';
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.shadowColor = tint; ctx.shadowBlur = 22;
+  ctx.fillStyle = W; ctx.strokeStyle = W; ctx.lineWidth = 14;
+  const L = [200 + gx, 236 + gy], R = [312 + gx, 236 + gy];   // eye centers (follow the cursor)
+
+  const capsule = (x, y, h, w = 30) => { h = Math.max(6, h * (1 - blink)); ctx.beginPath(); ctx.roundRect(x - w / 2, y - h / 2, w, h, Math.min(w, h) / 2); ctx.fill(); };
+  const arcUp   = (x, y, w = 30) => { ctx.beginPath(); ctx.arc(x, y + 12, w * .75, Math.PI * 1.12, Math.PI * 1.88); ctx.stroke(); };  // ^ happy eye
+  const arcDown = (x, y, w = 30) => { ctx.beginPath(); ctx.arc(x, y - 12, w * .75, Math.PI * .12, Math.PI * .88); ctx.stroke(); };  // ‿ closed eye
+  const mouth   = (w, d, y = 322) => { ctx.beginPath(); ctx.moveTo(256 - w, y); ctx.quadraticCurveTo(256, y + d, 256 + w, y); ctx.stroke(); };
+  const heart   = (x, y, s) => { ctx.beginPath(); ctx.moveTo(x, y + s * .9); ctx.bezierCurveTo(x - s * 1.4, y, x - s * .8, y - s * 1.1, x, y - s * .35); ctx.bezierCurveTo(x + s * .8, y - s * 1.1, x + s * 1.4, y, x, y + s * .9); ctx.fill(); };
+  const star    = (x, y, r) => { ctx.beginPath(); for (let i = 0; i < 10; i++) { const rr = i % 2 ? r * .45 : r, a = -Math.PI / 2 + i * Math.PI / 5; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } ctx.closePath(); ctx.fill(); };
+  const blush   = () => { ctx.save(); ctx.shadowBlur = 0; ctx.fillStyle = 'rgba(255,120,170,.35)'; [[170, 292], [342, 292]].forEach(([x, y]) => { ctx.beginPath(); ctx.ellipse(x + gx * .5, y + gy * .5, 26, 14, 0, 0, 7); ctx.fill(); }); ctx.restore(); };
+
+  switch (expr) {
+    case 'happy': arcUp(...L); arcUp(...R); mouth(50, 42); blush(); break;
+    case 'sad':
+      capsule(L[0], L[1] + 10, 44); capsule(R[0], R[1] + 10, 44);
+      ctx.lineWidth = 10; ctx.beginPath();
+      ctx.moveTo(L[0] - 30, L[1] - 34); ctx.lineTo(L[0] + 24, L[1] - 50);   // worried brows
+      ctx.moveTo(R[0] - 24, R[1] - 50); ctx.lineTo(R[0] + 30, R[1] - 34); ctx.stroke();
+      ctx.lineWidth = 14; mouth(32, -24, 338); break;
+    case 'surprised':
+      capsule(L[0], L[1], 50, 42); capsule(R[0], R[1], 50, 42);
+      ctx.lineWidth = 10;
+      ctx.beginPath(); ctx.arc(L[0], L[1] - 30, 26, Math.PI * 1.2, Math.PI * 1.8); ctx.stroke();
+      ctx.beginPath(); ctx.arc(R[0], R[1] - 30, 26, Math.PI * 1.2, Math.PI * 1.8); ctx.stroke();
+      ctx.lineWidth = 12; ctx.beginPath(); ctx.ellipse(256, 336, 18, 24, 0, 0, Math.PI * 2); ctx.stroke(); break;
+    case 'thinking':
+      capsule(L[0] + 6, L[1] - 8, 56);
+      ctx.beginPath(); ctx.moveTo(R[0] - 18, R[1]); ctx.lineTo(R[0] + 18, R[1] - 4); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(228, 330); ctx.lineTo(284, 318); ctx.stroke();
+      for (let i = 0; i < 3; i++) {                                   // little "..." thought bubbles
+        ctx.globalAlpha = .35 + .65 * Math.max(0, Math.sin(t * 4 - i * .8));
+        ctx.beginPath(); ctx.arc(356 + i * 22, 150 - i * 10, 7 + i * 2, 0, 7); ctx.fill();
+      }
+      ctx.globalAlpha = 1; break;
+    case 'sleepy':
+      arcDown(...L); arcDown(...R);
+      ctx.lineWidth = 10; ctx.beginPath(); ctx.ellipse(256, 332, 10, 13, 0, 0, 7); ctx.stroke();
+      ctx.font = 'italic 600 44px Georgia, serif';
+      for (let i = 0; i < 2; i++) { const p = (t * .5 + i * .5) % 1; ctx.globalAlpha = Math.sin(p * Math.PI); ctx.fillText('z', 340 + p * 34 + i * 8, 176 - p * 64); }
+      ctx.globalAlpha = 1; break;
+    case 'wink': capsule(...L, 62); arcUp(...R); mouth(44, 32); break;
+    case 'love': {
+      const s = 30 * (1 + .08 * Math.sin(t * 6));
+      ctx.fillStyle = '#ff7ab6'; ctx.shadowColor = '#ff4f9a'; heart(L[0], L[1], s); heart(R[0], R[1], s);
+      ctx.fillStyle = W; ctx.shadowColor = tint; mouth(44, 34); blush(); break;
+    }
+    case 'star': {
+      const r = 34 * (1 + .06 * Math.sin(t * 5));
+      ctx.fillStyle = '#ffe58a'; ctx.shadowColor = '#ffcc33'; star(L[0], L[1], r); star(R[0], R[1], r);
+      ctx.fillStyle = W; ctx.shadowColor = tint;
+      ctx.beginPath(); ctx.moveTo(214, 316); ctx.quadraticCurveTo(256, 374, 298, 316); ctx.closePath(); ctx.fill(); break;
+    }
+    default: capsule(...L, 62); capsule(...R, 62); mouth(32, 16);   // neutral
+  }
+  ctx.restore();
+}
+
+// --- 2e. Public API: window.Nova.setExpression / setPalette
+const EXPRESSIONS = ['neutral', 'happy', 'sad', 'surprised', 'thinking', 'sleepy', 'wink', 'love', 'star'];
+let expr = 'neutral', popAt = -10, holdTimer = null;
+const now = () => performance.now() / 1000;
+
+function setExpression(name = 'neutral', holdSeconds = 2.5) {
+  if (!EXPRESSIONS.includes(name)) { console.warn('Nova: unknown expression', name, '— try', EXPRESSIONS.join(', ')); return; }
+  expr = name; popAt = now();                        // popAt triggers the little bounce
+  clearTimeout(holdTimer);
+  if (name !== 'neutral' && holdSeconds > 0) {        // 0 = hold until changed
+    holdTimer = setTimeout(() => { expr = 'neutral'; popAt = now(); }, holdSeconds * 1000);
+  }
+}
+
+function setPalette(a, b, c) {
+  pal = { a, b, c };
+  gemMat.color.set(a).lerp(new THREE.Color('#ffffff'), .55);
+  gemMat.attenuationColor.set(b);
+  gemMat.emissive.set(c);
+  glow.material.color.set(b);
+  pMat.color.set(a);
+  buildEnv(); drawBackdrop();
+  const s = document.documentElement.style;            // also recolor the page UI
+  s.setProperty('--a', a); s.setProperty('--b', b); s.setProperty('--c', c);
+  s.setProperty('--accent', a); s.setProperty('--nv-glow', b);
+  document.querySelectorAll('.facecv').forEach(cv => drawFace(cv.getContext('2d'), cv.width, cv.dataset.expr, 0, 0, 0, 1.2, c));
+}
+
+window.Nova = { setExpression, setPalette, expressions: EXPRESSIONS.slice(), play: name => playAnim(name) };
+
+// --- 2f. Resize to the stage, and keep the backdrop covering the view
+function resize() {
+  const w = stage.clientWidth, h = stage.clientHeight;
+  if (!w || !h) return;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.position.z = camera.aspect < 1 ? 6.2 / Math.max(camera.aspect, .5) : 6.2;   // tall screens: step back
+  camera.updateProjectionMatrix();
+  const dist = camera.position.z - backdrop.position.z;
+  const vh = 2 * dist * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * 1.1;
+  backdrop.scale.set(vh * camera.aspect, vh, 1);
+}
+new ResizeObserver(resize).observe(stage);
+
+// --- 2g. Cursor tracking (normalized -1..1 relative to the stage center)
+let mx = 0, my = 0;
+addEventListener('pointermove', e => {
+  const r = stage.getBoundingClientRect();
+  if (!r.width) return;
+  mx = Math.max(-1, Math.min(1, (e.clientX - (r.left + r.width / 2)) / (r.width / 2)));
+  my = Math.max(-1, Math.min(1, (e.clientY - (r.top + r.height / 2)) / (r.height / 2)));
+}, { passive: true });
+stage.addEventListener('click', () => setExpression(['happy', 'wink', 'love', 'star', 'surprised'][Math.floor(Math.random() * 5)], 2));
+
+// --- 2h. The animation loop: always alive (unless reduced motion)
+let tiltX = 0, tiltY = 0, vx = 0, vy = 0, last = performance.now();
+let nextBlink = now() + 1.5, blinkStart = -1;
+
+function frame(ms) {
+  requestAnimationFrame(frame);
+  if (!stage.offsetParent) { last = ms; return; }   // stage hidden (other tab) -> skip work
+  const dt = Math.min((ms - last) / 1000, .05); last = ms;
+  const t = ms / 1000, live = !REDUCED;
+
+  // spring-eased tilt toward the cursor
+  const k = 38, damp = 7.5;
+  vx += ((my * .32) - tiltX) * k * dt; vx *= Math.exp(-damp * dt); tiltX += vx * dt;
+  vy += ((mx * .55) - tiltY) * k * dt; vy *= Math.exp(-damp * dt); tiltY += vy * dt;
+  root.rotation.set(tiltX, tiltY, 0);
+
+  // slow spin, breathe, float, and the "pop" when the expression changes
+  if (live) { gem.rotation.y += dt * .35; gem.rotation.x = .18 * Math.sin(t * .4); }
+  const breathe = live ? 1 + .035 * Math.sin(t * 1.6) : 1;
+  const pt = t - popAt;
+  const pop = live && pt < 1.4 ? 1 + .16 * Math.exp(-pt * 5) * Math.sin(pt * 15) : 1;
+  root.scale.setScalar(breathe * pop);
+  root.position.y = .18 + (live ? .07 * Math.sin(t * .9) : 0);
+  glow.material.opacity = .55 + (live ? .15 * Math.sin(t * 1.6) : 0);   // the glow breathes too
+
+  // drifting particles
+  for (let i = 0; i < N; i++) {
+    const p = P[i];
+    if (live) p.a += p.s * dt;
+    pPos[i * 3] = Math.cos(p.a) * p.r;
+    pPos[i * 3 + 1] = p.y + (live ? Math.sin(t * p.f + p.ph) * .18 : 0);
+    pPos[i * 3 + 2] = Math.sin(p.a) * p.r - .3;
+  }
+  pGeo.attributes.position.needsUpdate = true;
+
+  // random blinks (sometimes a double blink)
+  if (live && t > nextBlink) { blinkStart = t; nextBlink = t + (Math.random() < .2 ? .35 : 2.2 + Math.random() * 4); }
+  let blink = 0;
+  if (blinkStart >= 0) { const p = (t - blinkStart) / .18; if (p < 1) blink = Math.sin(p * Math.PI); else blinkStart = -1; }
+
+  drawFace(fctx, 512, expr, blink, mx * 12, my * 9, t, pal.c);
+  faceTex.needsUpdate = true;
+  renderer.render(scene, camera);
+}
+
+/* =====================================================================
+   3. PALETTE SWATCHES
+   ===================================================================== */
+const PALETTES = [
+  ['Nebula', '#22d3ee', '#8b5cf6', '#f472b6'], ['Mint', '#6ee7b7', '#22d3ee', '#a7f3d0'],
+  ['Ember', '#fb923c', '#f43f5e', '#fbbf24'],  ['Ocean', '#38bdf8', '#2563eb', '#22d3ee'],
+  ['Aurora', '#34d399', '#818cf8', '#c084fc'], ['Sakura', '#f9a8d4', '#f472b6', '#fde68a'],
+  ['Gold', '#fde68a', '#f59e0b', '#fb7185'],   ['Frost', '#e0f2fe', '#93c5fd', '#c4b5fd'],
+];
+$('#swatches').innerHTML = PALETTES.map(([n, a, b, c], i) =>
+  `<button class="sw" aria-pressed="${i === 0}" data-i="${i}"><i style="background:linear-gradient(135deg,${a},${b},${c})"></i>${n}</button>`).join('');
+$('#swatches').addEventListener('click', e => {
+  const btn = e.target.closest('.sw'); if (!btn) return;
+  const [, a, b, c] = PALETTES[btn.dataset.i];
+  setPalette(a, b, c); setExpression('happy', 1.2);
+  document.querySelectorAll('.sw').forEach(s => s.setAttribute('aria-pressed', String(s === btn)));
+});
+
+/* =====================================================================
+   4. ANIMATION KIT — 15 pure-CSS animations.
+   Each `css` string is complete on its own: that's exactly what "copy" gives you.
+   --nv-iter defaults to infinite; we set it to a number when playing on Nova.
+   ===================================================================== */
+const rm = id => `\n@media (prefers-reduced-motion: reduce){.nv-${id},.nv-${id}::before,.nv-${id}::after{animation:none}}`;
+const mk = (id, name, dur, plays, body) => ({ id, name, dur, plays, css: body.trim() + rm(id) });
+const ANIMS = [
+  mk('float', 'Float', 3.2, 2, `
+@keyframes nv-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-12px)}}
+.nv-float{animation:nv-float 3.2s cubic-bezier(.45,0,.55,1) var(--nv-iter,infinite)}`),
+  mk('pulse', 'Pulse', 2, 2, `
+@keyframes nv-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}
+.nv-pulse{animation:nv-pulse 2s ease-in-out var(--nv-iter,infinite)}`),
+  mk('spin', 'Spin', 2.4, 1, `
+@keyframes nv-spin{to{transform:rotate(360deg)}}
+.nv-spin{animation:nv-spin 2.4s cubic-bezier(.65,0,.35,1) var(--nv-iter,infinite)}`),
+  mk('wobble', 'Wobble', 1.2, 2, `
+@keyframes nv-wobble{0%,100%{transform:rotate(0)}15%{transform:translateX(-4px) rotate(-8deg)}30%{transform:translateX(3px) rotate(6deg)}45%{transform:rotate(-4deg)}60%{transform:rotate(2deg)}75%{transform:rotate(-1deg)}}
+.nv-wobble{animation:nv-wobble 1.2s ease-in-out var(--nv-iter,infinite)}`),
+  mk('glow', 'Glow', 2.4, 2, `
+@keyframes nv-glow{0%,100%{filter:drop-shadow(0 0 0 transparent) brightness(1)}50%{filter:drop-shadow(0 0 18px var(--nv-glow,#8b5cf6)) brightness(1.15)}}
+.nv-glow{animation:nv-glow 2.4s ease-in-out var(--nv-iter,infinite)}`),
+  mk('bounce', 'Bounce', 1.4, 2, `
+@keyframes nv-bounce{0%,100%{transform:translateY(0)}30%{transform:translateY(-22px)}50%{transform:translateY(0) scale(1.06,.94)}65%{transform:translateY(-8px)}80%{transform:translateY(0)}}
+.nv-bounce{animation:nv-bounce 1.4s ease-in-out var(--nv-iter,infinite)}`),
+  mk('shimmer', 'Shimmer', 2.6, 2, `
+@keyframes nv-shimmer{0%{background-position:160% 0}100%{background-position:-60% 0}}
+.nv-shimmer{position:relative}
+.nv-shimmer::before{content:"";position:absolute;inset:0;pointer-events:none;mix-blend-mode:screen;
+  background:linear-gradient(105deg,transparent 40%,rgba(255,255,255,.45) 50%,transparent 60%);background-size:250% 100%;
+  -webkit-mask:radial-gradient(circle,#000 30%,transparent 62%);mask:radial-gradient(circle,#000 30%,transparent 62%);
+  animation:nv-shimmer 2.6s ease-in-out var(--nv-iter,infinite)}`),
+  mk('flip', 'Flip', 1.6, 1, `
+@keyframes nv-flip{from{transform:perspective(600px) rotateY(0)}to{transform:perspective(600px) rotateY(360deg)}}
+.nv-flip{animation:nv-flip 1.6s cubic-bezier(.65,0,.35,1) var(--nv-iter,infinite)}`),
+  mk('tilt', '3D tilt', 4, 1, `
+@keyframes nv-tilt{0%,100%{transform:perspective(600px) rotateX(0) rotateY(0)}25%{transform:perspective(600px) rotateX(10deg) rotateY(-14deg)}50%{transform:perspective(600px) rotateX(-8deg) rotateY(12deg)}75%{transform:perspective(600px) rotateX(6deg) rotateY(-6deg)}}
+.nv-tilt{animation:nv-tilt 4s ease-in-out var(--nv-iter,infinite)}`),
+  mk('heartbeat', 'Heartbeat', 1.4, 2, `
+@keyframes nv-heartbeat{0%,100%{transform:scale(1)}14%{transform:scale(1.12)}28%{transform:scale(1)}42%{transform:scale(1.08)}70%{transform:scale(1)}}
+.nv-heartbeat{animation:nv-heartbeat 1.4s ease-in-out var(--nv-iter,infinite)}`),
+  mk('jelly', 'Jelly', 1.1, 2, `
+@keyframes nv-jelly{0%,100%{transform:scale(1,1)}30%{transform:scale(1.18,.84)}45%{transform:scale(.88,1.12)}60%{transform:scale(1.06,.95)}75%{transform:scale(.97,1.03)}}
+.nv-jelly{animation:nv-jelly 1.1s ease-in-out var(--nv-iter,infinite)}`),
+  mk('drift', 'Drift', 8, 1, `
+@keyframes nv-drift{0%,100%{transform:translate(0,0) rotate(0)}25%{transform:translate(10px,-8px) rotate(2deg)}50%{transform:translate(-6px,-14px) rotate(-2deg)}75%{transform:translate(-10px,-4px) rotate(1deg)}}
+.nv-drift{animation:nv-drift 8s ease-in-out var(--nv-iter,infinite)}`),
+  mk('swing', 'Swing', 2, 1, `
+@keyframes nv-swing{0%,100%{transform:rotate(0)}20%{transform:rotate(9deg)}40%{transform:rotate(-7deg)}60%{transform:rotate(4deg)}80%{transform:rotate(-2deg)}}
+.nv-swing{transform-origin:50% 0;animation:nv-swing 2s ease-in-out var(--nv-iter,infinite)}`),
+  mk('popin', 'Pop-in', 1.6, 1, `
+@keyframes nv-popin{0%{opacity:0;transform:scale(.3)}30%{opacity:1;transform:scale(1.1)}40%{transform:scale(.96)}50%,100%{opacity:1;transform:scale(1)}}
+.nv-popin{animation:nv-popin 1.6s cubic-bezier(.34,1.56,.64,1) var(--nv-iter,infinite)}`),
+  mk('ripple', 'Ripple', 1.8, 2, `
+@keyframes nv-ripple{0%{transform:translate(-50%,-50%) scale(.6);opacity:.9}100%{transform:translate(-50%,-50%) scale(2.6);opacity:0}}
+.nv-ripple{position:relative}
+.nv-ripple::after{content:"";position:absolute;left:50%;top:50%;width:40%;aspect-ratio:1;border-radius:50%;pointer-events:none;
+  border:2px solid var(--nv-glow,#8b5cf6);opacity:0;transform:translate(-50%,-50%) scale(.6);
+  animation:nv-ripple 1.8s cubic-bezier(.22,1,.36,1) var(--nv-iter,infinite)}`),
+];
+
+// Put all the animation CSS on the page (the same strings we copy)
+const animStyle = document.createElement('style');
+animStyle.id = 'nvAnims';
+animStyle.textContent = ANIMS.map(a => a.css).join('\n\n');
+document.head.appendChild(animStyle);
+
+$('#animGrid').innerHTML = ANIMS.map(a => `
+  <div class="card" role="button" tabindex="0" data-anim="${a.id}" aria-label="Play ${a.name} on Nova">
+    <button class="chip" data-copy="${a.id}">copy</button>
+    <div class="prev"><div class="mini nv-${a.id}"><i></i></div></div>
+    <div class="card-name">${a.name}</div>
+    <div class="card-hint">${a.dur}s · .nv-${a.id}</div>
+  </div>`).join('');
+
+let playTimer;
+function playAnim(id) {
+  const a = ANIMS.find(x => x.id === id); if (!a) return;
+  if (REDUCED) { toast('Reduced motion is on, so animations stay still'); return; }
+  ANIMS.forEach(x => fx.classList.remove('nv-' + x.id));
+  void fx.offsetWidth;                         // reflow so the same animation can restart
+  fx.style.setProperty('--nv-iter', a.plays);  // play a set number of times on Nova
+  fx.classList.add('nv-' + id);
+  clearTimeout(playTimer);
+  playTimer = setTimeout(() => fx.classList.remove('nv-' + id), a.dur * a.plays * 1000 + 150);
+}
+
+/* =====================================================================
+   5. EXPRESSION KIT
+   ===================================================================== */
+const EXPR_LABEL = { neutral: 'Neutral', happy: 'Happy', sad: 'Sad', surprised: 'Surprised', thinking: 'Thinking', sleepy: 'Sleepy', wink: 'Wink', love: 'Love', star: 'Star-eyed' };
+$('#exprGrid').innerHTML = EXPRESSIONS.map(n => `
+  <div class="card" role="button" tabindex="0" data-expr="${n}" aria-label="Show ${EXPR_LABEL[n]} on Nova">
+    <button class="chip" data-copyexpr="${n}">copy</button>
+    <div class="prev"><canvas class="facecv" width="192" height="192" data-expr="${n}"></canvas></div>
+    <div class="card-name">${EXPR_LABEL[n]}</div>
+    <div class="card-hint">'${n}'</div>
+  </div>`).join('');
+
+function exprSnippet(name) {
+  return `// Drive Nova's face from any app.
+// Nova.setExpression(name, holdSeconds) — holdSeconds = 0 keeps it until you change it.
+Nova.setExpression('${name}', 2.5);
+
+// Worked example: show "thinking" while the model works, then react to the reply.
+async function askWithNova(prompt) {
+  Nova.setExpression('thinking', 0);             // hold while we wait
+  try {
+    const reply = await callYourModel(prompt);   // <- your API call here
+    const upset = /sorry|can't|cannot|error|unfortunately/i.test(reply);
+    Nova.setExpression(upset ? 'sad' : 'happy', 3);
+    return reply;
+  } catch (err) {
+    Nova.setExpression('sad', 3);
+    throw err;
+  }
+}`;
+}
+
+// One click/keyboard handler for both kits
+function onKit(e) {
+  const chip = e.target.closest('.chip');
+  if (chip) {
+    e.stopPropagation();
+    if (chip.dataset.copy) copyText(ANIMS.find(a => a.id === chip.dataset.copy).css, 'Animation CSS copied ✓');
+    else copyText(exprSnippet(chip.dataset.copyexpr), 'Expression JS copied ✓');
+    return;
+  }
+  const card = e.target.closest('.card'); if (!card) return;
+  if (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
+  e.preventDefault();
+  if (card.dataset.anim) playAnim(card.dataset.anim);
+  if (card.dataset.expr) setExpression(card.dataset.expr, 3);
+  stage.scrollIntoView({ behavior: REDUCED ? 'auto' : 'smooth', block: 'center' });
+}
+['#animGrid', '#exprGrid'].forEach(id => { $(id).addEventListener('click', onKit); $(id).addEventListener('keydown', onKit); });
+
+/* =====================================================================
+   6. CHAT BOX LAB
+   ===================================================================== */
+const cb = $('#cb'), cbLog = $('#cbLog');
+const CB = { accent: '#8b7cff', design: 'glass', radius: 18, think: 'dots', reveal: 'word-rise' };
+const ACCENTS = ['#8b7cff', '#22d3ee', '#6ee7b7', '#f472b6', '#fbbf24', '#fb7185', '#60a5fa', '#e5e7eb'];
+const DESIGNS = {
+  glass:   { bg: 'rgba(255,255,255,.06)', border: '1px solid rgba(255,255,255,.12)', shadow: '0 8px 30px rgba(0,0,0,.25)', blur: '14px' },
+  solid:   { bg: '#1b1a26', border: '1px solid transparent', shadow: 'none', blur: '0px' },
+  outline: { bg: 'transparent', border: '1.5px solid color-mix(in oklab, var(--cb-accent) 70%, transparent)', shadow: 'none', blur: '0px' },
+  glow:    { bg: 'color-mix(in oklab, var(--cb-accent) 14%, #12111a)', border: '1px solid color-mix(in oklab, var(--cb-accent) 55%, transparent)', shadow: '0 0 26px color-mix(in oklab, var(--cb-accent) 35%, transparent)', blur: '0px' },
+};
+const THINKS = {
+  dots:    { anim: 'cb-dots', w: '7px', h: '7px', r: '50%', dur: '1.2s' },
+  bars:    { anim: 'cb-bars', w: '4px', h: '16px', r: '3px', dur: '1s' },
+  pulse:   { anim: 'cb-pulse', w: '9px', h: '9px', r: '50%', dur: '1.4s' },
+  shimmer: { anim: 'cb-shimmer', w: '72px', h: '10px', r: '6px', dur: '1.6s', extra: 'none',
+             bg: 'linear-gradient(90deg, rgba(255,255,255,.08) 25%, var(--cb-accent) 50%, rgba(255,255,255,.08) 75%)' },
+};
+
+// Every option becomes a CSS custom property
+function cbVars() {
+  const d = DESIGNS[CB.design], k = THINKS[CB.think];
+  return {
+    '--cb-accent': CB.accent, '--cb-radius': CB.radius + 'px',
+    '--cb-bubble-bg': d.bg, '--cb-bubble-border': d.border, '--cb-bubble-shadow': d.shadow, '--cb-blur': d.blur,
+    '--cb-think-anim': k.anim, '--cb-think-w': k.w, '--cb-think-h': k.h, '--cb-think-r': k.r,
+    '--cb-think-bg': k.bg || 'var(--cb-accent)', '--cb-think-extra': k.extra || 'inline-block', '--cb-think-dur': k.dur,
+    '--cb-reveal': CB.reveal,
+  };
+}
+function applyCb() { const v = cbVars(); for (const p in v) cb.style.setProperty(p, v[p]); }
+
+function cbExport() {
+  const v = cbVars();
+  return `/* Nova chat box — markup:
+<div class="cb">
+  <div class="cb-head"><span class="cb-av"></span><div><b>Nova</b><small>AI coach · online</small></div></div>
+  <div class="cb-log"></div>
+  <form class="cb-form"><input class="cb-input"><button class="cb-send">Send</button></form>
+</div>
+Thinking: <div class="cb-msg bot"><span class="cb-think"><i></i><i></i><i></i></span></div>
+Reveal "${CB.reveal}": fade = add .cb-reveal-fade · word-rise = wrap words in <span class="cb-w"> with staggered animation-delay · typewriter = add text char by char + .cb-caret */
+${$('#cbBase').textContent.trim()}
+
+/* Your settings */
+.cb{
+${Object.entries(v).map(([p, val]) => `  ${p}: ${val};`).join('\n')}
+}`;
+}
+
+// Side panel controls
+const seg = (key, opts) => `<div class="seg" data-key="${key}">${opts.map(o => `<button data-v="${o}" aria-pressed="${CB[key] === o}">${o}</button>`).join('')}</div>`;
+$('#cbSide').innerHTML = `
+  <div class="ctl"><div class="lbl">Accent</div><div class="dots" id="cbAccents">${ACCENTS.map(c => `<button class="dotbtn" style="background:${c}" data-c="${c}" aria-label="Accent ${c}" aria-pressed="${c === CB.accent}"></button>`).join('')}</div></div>
+  <div class="ctl"><div class="lbl">Bubble design</div>${seg('design', Object.keys(DESIGNS))}</div>
+  <div class="ctl"><label for="cbRadius">Corner radius <span id="cbRadiusV">${CB.radius}px</span></label><input type="range" id="cbRadius" min="4" max="28" value="${CB.radius}"></div>
+  <div class="ctl"><div class="lbl">Thinking animation</div>${seg('think', Object.keys(THINKS))}</div>
+  <div class="ctl"><div class="lbl">Text reveal</div>${seg('reveal', ['fade', 'word-rise', 'typewriter'])}</div>
+  <div class="row"><button class="btn" id="cbSample">Send a sample</button><button class="btn primary" id="cbCopy">Copy this chat box CSS</button></div>`;
+
+$('#cbAccents').addEventListener('click', e => {
+  const b = e.target.closest('.dotbtn'); if (!b) return;
+  CB.accent = b.dataset.c; applyCb();
+  document.querySelectorAll('#cbAccents .dotbtn').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+});
+$('#cbSide').addEventListener('click', e => {
+  const b = e.target.closest('.seg button'); if (!b) return;
+  const key = b.parentElement.dataset.key;
+  CB[key] = b.dataset.v; applyCb();
+  b.parentElement.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  if (key === 'think') previewThinking();
+});
+$('#cbRadius').addEventListener('input', e => { CB.radius = +e.target.value; $('#cbRadiusV').textContent = CB.radius + 'px'; applyCb(); });
+$('#cbCopy').addEventListener('click', () => copyText(cbExport(), 'Chat box CSS copied ✓'));
+
+// Canned replies — each carries a mood that drives Nova's face
+const REPLIES = [
+  { k: /tired|sleep|exhaust|drained/i, mood: 'sleepy', t: "Sounds like a low-battery day. Front-load one easy win, then take a 20-minute walk before you push anything hard." },
+  { k: /sad|bad|stress|anx|overwhelm|rough/i, mood: 'sad', t: "That's heavy, and it's okay to feel it. Let's shrink today down to one thing you can finish in fifteen minutes." },
+  { k: /gym|workout|train|lift|run/i, mood: 'star', t: "Love that energy. Warm up for eight minutes, then hit your main lift while you're fresh. I'll keep the streak going." },
+  { k: /thank|love|great|awesome|amazing/i, mood: 'love', t: "Anytime. Honestly, showing up like this is the whole game." },
+];
+const DEFAULTS = [
+  { mood: 'happy', t: "Good call. Block 90 minutes for your deepest task around late morning. That's usually your peak." },
+  { mood: 'wink', t: "Small trick: write tomorrow's first task tonight. Future you will start before they can argue." },
+  { mood: 'surprised', t: "Wait, that's a five-day streak! Let's protect it. What's the smallest version of today's habit?" },
+];
+let defaultIdx = 0, busy = false;
+const pickReply = text => REPLIES.find(r => r.k.test(text)) || DEFAULTS[defaultIdx++ % DEFAULTS.length];
+
+function addMsg(who, html) {
+  const el = document.createElement('div');
+  el.className = 'cb-msg ' + who; el.innerHTML = html;
+  cbLog.appendChild(el); cbLog.scrollTop = cbLog.scrollHeight;
+  return el;
+}
+const THINK_HTML = '<span class="cb-think" aria-label="Nova is thinking"><i></i><i></i><i></i></span>';
+
+function reveal(el, text) {
+  const mode = getComputedStyle(cb).getPropertyValue('--cb-reveal').trim() || 'fade';
+  el.innerHTML = '';
+  if (REDUCED) { el.textContent = text; return Promise.resolve(); }
+  if (mode === 'typewriter') {
+    el.classList.add('cb-caret');
+    return new Promise(done => {
+      let i = 0;
+      const step = () => {
+        i += Math.random() < .3 ? 2 : 1;
+        el.textContent = text.slice(0, i); cbLog.scrollTop = cbLog.scrollHeight;
+        if (i < text.length) setTimeout(step, 18 + Math.random() * 30);
+        else { el.classList.remove('cb-caret'); done(); }
+      };
+      step();
+    });
+  }
+  if (mode === 'word-rise') {
+    el.innerHTML = text.split(' ').map((w, i) => `<span class="cb-w" style="animation-delay:${i * 45}ms">${esc(w)}</span>`).join(' ');
+    return wait(text.split(' ').length * 45 + 600);
+  }
+  el.textContent = text; el.classList.add('cb-reveal-fade');
+  return wait(800);
+}
+
+async function send(text) {
+  text = text.trim(); if (!text || busy) return;
+  busy = true; $('#cbSend').disabled = true;
+  addMsg('me', esc(text));
+  const bubble = addMsg('bot', THINK_HTML);
+  setExpression('thinking', 0);                       // face: thinking while we "call the model"
+  await wait(1000 + Math.random() * 800);
+  const r = pickReply(text);
+  setExpression(r.mood, 4);                           // face reacts to the reply's mood
+  await reveal(bubble, r.t);
+  cbLog.scrollTop = cbLog.scrollHeight;
+  busy = false; $('#cbSend').disabled = false;
+}
+
+let previewTimer;
+function previewThinking() {
+  if (busy) return;
+  const old = $('.cb-preview', cbLog); if (old) old.remove();
+  const el = addMsg('bot cb-preview', THINK_HTML);
+  clearTimeout(previewTimer); previewTimer = setTimeout(() => el.remove(), 1800);
+}
+
+$('#cbForm').addEventListener('submit', e => { e.preventDefault(); const v = $('#cbInput').value; $('#cbInput').value = ''; send(v); });
+const SUGG = ["I'm so tired today", 'Planning a gym session', 'Feeling stressed', 'What should I focus on?'];
+$('#cbSugg').innerHTML = SUGG.map(s => `<button type="button">${esc(s)}</button>`).join('');
+$('#cbSugg').addEventListener('click', e => { const b = e.target.closest('button'); if (b) send(b.textContent); });
+$('#cbSample').addEventListener('click', () => send(SUGG[Math.floor(Math.random() * SUGG.length)]));
+
+applyCb();
+addMsg('bot', esc("Hey, I'm Nova. Tell me how today's going and I'll help you shape it."));
+
+/* =====================================================================
+   7. COZY LOADER LAB — the preview iframe shows EXACTLY the exported file.
+   ===================================================================== */
+const TONES = { mint: '#6ee7b7', blue: '#60a5fa', amber: '#fbbf24', violet: '#a78bfa', rose: '#fb7185' };
+const LZ = {
+  title: 'Nova is getting ready',
+  tags: 'Warming up\nReading your day\nAlmost there',
+  lines: 'Brewing your morning plan | morning plan\nLining up your energy peaks | energy peaks\nTucking in a little rest | little rest',
+  tone: 'mint', speed: 2600, bar: true, dots: true, thumb: true,
+};
+
+function buildLoader(c) {
+  const tags = c.tags.split('\n').map(s => s.trim()).filter(Boolean);
+  const lines = c.lines.split('\n').map(s => s.trim()).filter(Boolean).map(l => {
+    const [t, h = ''] = l.split('|'); return { text: t.trim(), hi: h.trim() };
+  });
+  if (!tags.length) tags.push('Loading');
+  if (!lines.length) lines.push({ text: 'Just a moment', hi: '' });
+  const data = JSON.stringify({ tags, lines, speed: +c.speed }).replace(/</g, '\\u003c');
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(c.title)}</title>
+<style>
+:root{color-scheme:dark}
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0b12;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif}
+.cz{--tone:${TONES[c.tone]};--pop:cubic-bezier(.34,1.56,.64,1);position:relative;display:flex;gap:16px;align-items:center;width:min(420px,92vw);
+  padding:20px 22px;border-radius:22px;overflow:hidden;color:#f2f1f8;
+  background:linear-gradient(160deg,color-mix(in oklab,var(--tone) 12%,#14131c),#111018 70%);
+  border:1px solid color-mix(in oklab,var(--tone) 28%,transparent);
+  box-shadow:0 24px 60px -24px color-mix(in oklab,var(--tone) 50%,transparent);animation:cz-card .9s var(--pop) both}
+.cz::before{content:"";position:absolute;inset:0;pointer-events:none;animation:cz-tint 1.6s ease both;
+  background:radial-gradient(120% 90% at 0% 0%,color-mix(in oklab,var(--tone) 24%,transparent),transparent 60%)}
+.cz-thumb{position:relative;flex:none;width:56px;height:56px;border-radius:16px;animation:cz-bob 2.4s ease-in-out infinite;
+  background:linear-gradient(135deg,var(--tone),color-mix(in oklab,var(--tone) 35%,#1a1a24));box-shadow:inset 0 1px 0 rgba(255,255,255,.35)}
+.cz-body{position:relative;flex:1;min-width:0}
+.cz-title{font-size:11.5px;letter-spacing:.16em;text-transform:uppercase;color:rgba(255,255,255,.5);margin-bottom:8px}
+.cz-tag{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;color:#0b0b12;background:var(--tone);margin-bottom:8px}
+.cz-line{font-size:17px;line-height:1.35;min-height:1.35em}
+.cz-line mark{background:none;color:var(--tone);font-weight:650}
+.cz-pop{animation:cz-pop .6s var(--pop) both}
+.cz-spring{animation:cz-spring .75s var(--pop) both}
+.cz-dots{display:flex;gap:5px;margin-top:12px}
+.cz-dots i{width:6px;height:6px;border-radius:50%;background:var(--tone);animation:cz-dot 1.2s ease-in-out infinite}
+.cz-dots i:nth-child(2){animation-delay:.15s}.cz-dots i:nth-child(3){animation-delay:.3s}
+.cz-bar{margin-top:14px;height:4px;border-radius:4px;background:rgba(255,255,255,.07);overflow:hidden}
+.cz-bar span{display:block;height:100%;width:40%;border-radius:inherit;background:linear-gradient(90deg,transparent,var(--tone),transparent);animation:cz-slide 1.6s cubic-bezier(.65,0,.35,1) infinite}
+@keyframes cz-card{from{opacity:0;transform:translateY(14px) scale(.95)}}
+@keyframes cz-tint{from{opacity:0}}
+@keyframes cz-pop{0%{opacity:0;transform:translateY(-6px) scale(.6)}100%{opacity:1;transform:none}}
+@keyframes cz-spring{0%{opacity:0;transform:translateY(12px)}100%{opacity:1;transform:none}}
+@keyframes cz-dot{0%,100%{transform:scale(.6);opacity:.35}50%{transform:scale(1);opacity:1}}
+@keyframes cz-slide{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
+@keyframes cz-bob{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-4px) rotate(3deg)}}
+@media (prefers-reduced-motion: reduce){.cz,.cz::before,.cz *{animation:none!important}}
+</style>
+</head>
+<body>
+<div class="cz" role="status" aria-live="polite">
+  ${c.thumb ? '<div class="cz-thumb"></div>' : ''}
+  <div class="cz-body">
+    <div class="cz-title">${esc(c.title)}</div>
+    <span class="cz-tag"></span>
+    <div class="cz-line"></div>
+    ${c.dots ? '<div class="cz-dots"><i></i><i></i><i></i></div>' : ''}
+    ${c.bar ? '<div class="cz-bar"><span></span></div>' : ''}
+  </div>
+</div>
+<script>
+(function () {
+  var C = ${data};
+  var tag = document.querySelector('.cz-tag'), line = document.querySelector('.cz-line'), i = 0;
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (ch) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]; }); }
+  function html(l) {                       // highlight the phrase after the "|"
+    var t = esc(l.text), h = esc(l.hi);
+    if (!h) return t;
+    var at = t.indexOf(h);
+    return at > -1 ? t.slice(0, at) + '<mark>' + h + '</mark>' + t.slice(at + h.length) : t + ' <mark>' + h + '</mark>';
+  }
+  function replay(el, cls) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
+  function step() {
+    tag.textContent = C.tags[i % C.tags.length];
+    line.innerHTML = html(C.lines[i % C.lines.length]);
+    replay(tag, 'cz-pop'); replay(line, 'cz-spring'); i++;
+  }
+  step(); setInterval(step, C.speed);
+})();
+<\/script>
+</body>
+</html>`;
+}
+
+$('#czSide').innerHTML = `
+  <div class="ctl"><label for="czTitle">Title</label><input class="field" id="czTitle" value="${esc(LZ.title)}"></div>
+  <div class="ctl"><label for="czTags">Rotating tags <span>one per line</span></label><textarea class="field" id="czTags" rows="3">${esc(LZ.tags)}</textarea></div>
+  <div class="ctl"><label for="czLines">Lines <span>text | highlight</span></label><textarea class="field" id="czLines" rows="4">${esc(LZ.lines)}</textarea></div>
+  <div class="ctl"><div class="lbl">Tone</div><div class="dots" id="czTones">${Object.entries(TONES).map(([n, c]) => `<button class="dotbtn" style="background:${c}" data-tone="${n}" title="${n}" aria-label="${n}" aria-pressed="${n === LZ.tone}"></button>`).join('')}</div></div>
+  <div class="ctl"><label for="czSpeed">Rotation speed <span id="czSpeedV">${(LZ.speed / 1000).toFixed(1)}s</span></label><input type="range" id="czSpeed" min="1200" max="6000" step="200" value="${LZ.speed}"></div>
+  <div class="toggles">
+    <label><input type="checkbox" id="czBar" checked> Shimmer bar</label>
+    <label><input type="checkbox" id="czDots" checked> Dots</label>
+    <label><input type="checkbox" id="czThumb" checked> Thumbnail</label>
+  </div>
+  <div class="row"><button class="btn" id="czReplay">Replay</button><button class="btn primary" id="czCopy">Copy loader (HTML + CSS + JS)</button></div>`;
+
+let czTimer;
+function renderLoader() { $('#czFrame').srcdoc = buildLoader(LZ); }
+function updateLoader() { clearTimeout(czTimer); czTimer = setTimeout(renderLoader, 250); }
+$('#czTitle').addEventListener('input', e => { LZ.title = e.target.value; updateLoader(); });
+$('#czTags').addEventListener('input', e => { LZ.tags = e.target.value; updateLoader(); });
+$('#czLines').addEventListener('input', e => { LZ.lines = e.target.value; updateLoader(); });
+$('#czSpeed').addEventListener('input', e => { LZ.speed = +e.target.value; $('#czSpeedV').textContent = (LZ.speed / 1000).toFixed(1) + 's'; updateLoader(); });
+[['czBar', 'bar'], ['czDots', 'dots'], ['czThumb', 'thumb']].forEach(([id, k]) => $('#' + id).addEventListener('change', e => { LZ[k] = e.target.checked; renderLoader(); }));
+$('#czTones').addEventListener('click', e => {
+  const b = e.target.closest('.dotbtn'); if (!b) return;
+  LZ.tone = b.dataset.tone; renderLoader();
+  document.querySelectorAll('#czTones .dotbtn').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+});
+$('#czReplay').addEventListener('click', renderLoader);
+$('#czCopy').addEventListener('click', () => copyText(buildLoader(LZ), 'Loader file copied ✓'));
+renderLoader();
+
+/* =====================================================================
+   8. START
+   ===================================================================== */
+setPalette(...PALETTES[0].slice(1));
+showTab(location.hash.slice(1));
+resize();
+requestAnimationFrame(frame);
+setTimeout(() => setExpression('happy', 1.6), 700);   // say hi
+</script>
+</body>
+</html>
