@@ -808,6 +808,18 @@ img, video, canvas, svg { max-width: 100%; }
   border-radius: 14px;
   padding: 16px;
 }
+/* delete: a whole workout (today or past) or one exercise's sets in it */
+.po-tw-row { gap: 10px; }
+.po-tw-row-right { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.po-tw-x { flex: none; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 8px; border: 1px solid transparent;
+  background: none; color: var(--text-3); cursor: pointer; font-size: 15px; line-height: 1; transition: color .2s, border-color .2s, background .2s; }
+.po-tw-x:hover { color: var(--neg, #e0767b); border-color: rgba(224,118,123,.45); background: rgba(224,118,123,.08); }
+.po-tw-actions { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.po-tw-del { background: none; border: 1px solid rgba(224,118,123,.4); color: #e88a8c; border-radius: 999px; padding: 7px 14px;
+  font-family: inherit; font-size: 11.5px; font-weight: 600; cursor: pointer; white-space: nowrap; transition: background .2s, border-color .2s; }
+.po-tw-del:hover { background: rgba(224,118,123,.1); border-color: #e0767b; }
+.po-tw-del[hidden] { display: none; }
+.po-tw-past-day-h .po-tw-x { margin-left: 6px; }
 .po-tw-head {
   display: flex; align-items: center; justify-content: space-between;
   gap: 10px; margin-bottom: 12px;
@@ -1528,7 +1540,10 @@ img, video, canvas, svg { max-width: 100%; }
               <span class="po-tw-summary-vol" id="poTwTotalVol">0 kg lifted</span>
             </div>
           </div>
-          <button class="po-tw-done-btn" id="poTwDoneBtn" type="button">Mark workout done</button>
+          <div class="po-tw-actions">
+            <button class="po-tw-done-btn" id="poTwDoneBtn" type="button">Mark workout done</button>
+            <button class="po-tw-del" id="poTwDelBtn" type="button" hidden>Delete workout</button>
+          </div>
         </div>
         <ul class="po-tw-list" id="poTwList"></ul>
         <div class="po-tw-empty" id="poTwEmpty">No sets logged today — log one above and it'll appear here.</div>
@@ -2174,10 +2189,14 @@ img, video, canvas, svg { max-width: 100%; }
           : (e.sets.length + ' set' + (e.sets.length === 1 ? '' : 's') + ' · ' + top + ' · ' + Math.round(e.vol) + u + ' total');
         return '<li class="po-tw-row">'
           + '<span class="po-tw-row-name">' + escape(e.ex.name) + '</span>'
-          + '<span class="po-tw-row-meta">' + meta + '</span>'
+          + '<span class="po-tw-row-right"><span class="po-tw-row-meta">' + meta + '</span>'
+          + '<button class="po-tw-x" type="button" data-del-ex="' + e.ex.id + '" title="Delete these sets" aria-label="Delete ' + escape(e.ex.name) + ' sets from today">&times;</button></span>'
           + '</li>';
       }).join('');
     }
+
+    const del = $('poTwDelBtn');
+    del.hidden = !(sum.totalSets > 0 || doneDays[todayKey]);
 
     // Done button state
     const btn = $('poTwDoneBtn');
@@ -2212,6 +2231,7 @@ img, video, canvas, svg { max-width: 100%; }
         +   '<span class="po-tw-past-day-summary">'
         +     sum.totalSets + ' sets · ' + Math.round(sum.totalVol).toLocaleString() + ' ' + u
         +     (isDone ? ' <span class="po-tw-past-day-done">DONE</span>' : '')
+        +     '<button class="po-tw-x" type="button" data-del-day="' + dk + '" title="Delete this workout" aria-label="Delete workout ' + fmtPastDate(dk) + '">&times;</button>'
         +   '</span>'
         + '</div>'
         + '<div class="po-tw-past-day-summary" style="margin-top:6px; font-size:11px; color:var(--text-3);">'
@@ -2220,6 +2240,50 @@ img, video, canvas, svg { max-width: 100%; }
         + '</div>';
     }).join('');
   }
+
+  // ---- delete ----
+  // A workout = every set logged that day (logsByDay groups by the date the set
+  // was saved). Deleting removes those sets and the day's "done" stamp; the
+  // change syncs to your other devices with the rest of the gym data.
+  function twDeleteSets(dk, exId) {
+    let n = 0;
+    state.exercises.forEach(ex => {
+      if (exId && ex.id !== exId) return;
+      const list = state.logs[ex.id]; if (!Array.isArray(list)) return;
+      const keep = list.filter(l => l.date.slice(0, 10) !== dk);
+      n += list.length - keep.length;
+      state.logs[ex.id] = keep;
+    });
+    return n;
+  }
+  function twDeleteWorkout(dk) {
+    twDeleteSets(dk, null);
+    doneDays = loadDoneDays();
+    delete doneDays[dk];
+    saveDoneDays(doneDays);
+    saveState();
+    renderAll();
+  }
+  $('poTwDelBtn').addEventListener('click', () => {
+    const dk = wtDateKey(new Date());
+    const sum = summarizeDay(logsByDay()[dk] || []);
+    if (!confirm('Delete today\'s workout' + (sum.totalSets ? ' (' + sum.totalSets + ' set' + (sum.totalSets === 1 ? '' : 's') + ')' : '') + '? This cannot be undone.')) return;
+    twDeleteWorkout(dk);
+  });
+  $('poTwList').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-del-ex]'); if (!b) return;
+    const ex = state.exercises.find(x => x.id === b.dataset.delEx);
+    if (!confirm('Delete today\'s ' + (ex ? ex.name : 'exercise') + ' sets?')) return;
+    twDeleteSets(wtDateKey(new Date()), b.dataset.delEx);
+    saveState();
+    renderAll();
+  });
+  $('poTwPastBody').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-del-day]'); if (!b) return;
+    e.stopPropagation();
+    if (!confirm('Delete the workout from ' + fmtPastDate(b.dataset.delDay) + '? This cannot be undone.')) return;
+    twDeleteWorkout(b.dataset.delDay);
+  });
 
   $('poTwDoneBtn').addEventListener('click', () => {
     const todayKey = wtDateKey(new Date());
