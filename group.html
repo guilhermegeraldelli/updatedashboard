@@ -31,7 +31,24 @@
   .gp-tab.on{background:#6EE7B7;color:#04130c;font-weight:600}
   .gp-frame{position:relative;z-index:1;flex:1;min-height:0}
   .gp-frame iframe{display:block;width:100%;height:100%;border:0;background:transparent;color-scheme:dark}
+  /* Nova: API key button beside EN | PT */
+  .ph-controls{position:relative}
+  .gp-key{flex:none;cursor:pointer;color:inherit;background:rgba(127,127,127,.10);border:1px solid rgba(127,127,127,.28);border-radius:999px;
+    font:700 12px/1 ui-monospace,"SF Mono",Menlo,Consolas,monospace;letter-spacing:.08em;padding:11px 14px;-webkit-tap-highlight-color:transparent;transition:border-color .2s,color .2s}
+  .gp-key:hover,.gp-key.saved{border-color:#6EE7B7}
+  .gp-key.saved{color:#6EE7B7}
+  .gp-keypop{display:none;position:absolute;top:calc(100% + 8px);right:0;z-index:50;width:min(340px,calc(100vw - 28px));padding:14px;border-radius:14px;
+    background:#0d1512;border:1px solid rgba(255,255,255,.12);box-shadow:0 18px 40px -12px rgba(0,0,0,.7);flex-direction:column;gap:10px;text-align:left}
+  .gp-keypop.open{display:flex}
+  .gp-keypop input{width:100%;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.12);color:#e9ecf5;border-radius:10px;padding:11px 12px;font-size:13px;outline:none}
+  .gp-keypop input:focus{border-color:#6EE7B7}
+  .gp-keyrow{display:flex;gap:8px}
+  .gp-keyrow button{flex:1;border:0;border-radius:10px;padding:10px;cursor:pointer;font-weight:600;font-size:13px;color:#04140d;background:#6EE7B7}
+  .gp-keyrow button.ghost{background:rgba(255,255,255,.07);color:#e9ecf5}
+  .gp-keyhint{font-size:12px;line-height:1.5;color:rgba(233,236,245,.6)}
+  .gp-keyhint a{color:#6EE7B7}
   @media (max-width:560px){
+    .gp-keypop{left:0;right:auto}
     .gp-top{padding:calc(16px + env(safe-area-inset-top,0px)) 14px 10px}
     .gp-top .ph-title{font-size:28px}
     .gp-top .ph-sub{display:none}
@@ -79,7 +96,7 @@
 
   // Inside the frame, the app's own back button and EN|PT switch are redundant
   // (this page has both), and any link back to the hub must leave the frame.
-  var HIDE = '.ph-back,.lg-back,.lang-switch,.lang-switch-row,.lang-switch-float,a.back,a.backLink,a.en-back{display:none!important}'
+  var HIDE = '.ph-back,.lg-back,.lang-switch,.lang-switch-row,.lang-switch-float,a.back,a.backLink,a.en-back,.keytoggle,.keybar{display:none!important}'
            + '.ph:has(> .ph-back:only-child){display:none!important}';
   frame.addEventListener('load', function(){
     try {
@@ -94,6 +111,47 @@
       if (t) document.title = tr(g.title) + ' · ' + tr(t[1]);
     } catch(e){}
   });
+
+  // Nova: 🔑 API key button next to EN | PT, on every Nova tab. The key is kept
+  // in this browser (localStorage 'nova_openrouter_key'); mentor.html reads it.
+  if (key === 'nova') (function(){
+    var LS = 'nova_openrouter_key';
+    var get = function(){ try { return localStorage.getItem(LS) || ''; } catch(e){ return ''; } };
+    var ctr = document.querySelector('.ph-controls');
+    var btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'gp-key'; btn.setAttribute('aria-label', 'API key');
+    var pop = document.createElement('div');
+    pop.className = 'gp-keypop';
+    pop.innerHTML = '<input type="password" autocomplete="off" />'
+      + '<div class="gp-keyrow"><button type="button" data-k="save">Save</button><button type="button" class="ghost" data-k="clear">Clear</button></div>'
+      + '<div class="gp-keyhint"></div>';
+    var inp = pop.querySelector('input'), hint = pop.querySelector('.gp-keyhint');
+    var BASE = 'Your OpenRouter key is stored only in this browser and sent straight to OpenRouter. Get one at <a href="https://openrouter.ai/keys" target="_blank" rel="noopener">openrouter.ai/keys</a>.';
+    function paint(){
+      var has = !!get();
+      btn.textContent = has ? '🔑 KEY ✓' : '🔑 API KEY';
+      btn.classList.toggle('saved', has);
+      inp.placeholder = has ? '•••• key saved ••••' : 'paste your OpenRouter key (sk-or-v1-…)';
+    }
+    btn.addEventListener('click', function(e){ e.stopPropagation(); hint.innerHTML = BASE; pop.classList.toggle('open'); if (pop.classList.contains('open')) inp.focus(); });
+    pop.addEventListener('click', function(e){
+      e.stopPropagation();
+      var k = e.target.getAttribute && e.target.getAttribute('data-k');
+      if (k === 'save'){
+        var v = inp.value.trim(); if (!v) return;
+        try { localStorage.setItem(LS, v); } catch(e){}
+        inp.value = ''; hint.innerHTML = '✓ Key saved in this browser.'; paint();
+        setTimeout(function(){ pop.classList.remove('open'); }, 1100);
+      } else if (k === 'clear'){
+        try { localStorage.removeItem(LS); } catch(e){}
+        inp.value = ''; hint.innerHTML = 'Key removed.'; paint();
+      }
+    });
+    inp.addEventListener('keydown', function(e){ if (e.key === 'Enter') pop.querySelector('[data-k=save]').click(); });
+    document.addEventListener('click', function(){ pop.classList.remove('open'); });
+    paint();
+    ctr.appendChild(btn); ctr.appendChild(pop);
+  })();
 
   var current = null;
   function show(id){

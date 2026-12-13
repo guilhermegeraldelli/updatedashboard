@@ -308,7 +308,7 @@ body {
       });
       const j = await res.json();
       const t = j && j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content;
-      if (!t) return "Hmm, I couldn't reach my brain — OpenRouter said: " + ((j && j.error && j.error.message) || res.status) + ". Check your API key (🔑 below).";
+      if (!t) return "Hmm, I couldn't reach my brain — OpenRouter said: " + ((j && j.error && j.error.message) || res.status) + ". Check your API key (🔑 at the top).";
       return t;
     }
     const res = await fetch('/api/mentor', {
@@ -317,7 +317,7 @@ body {
       body: JSON.stringify(req),
     });
     const json = await res.json();
-    if (json.error || !json.content) return "Hmm, I couldn't reach my brain just now — tap 🔑 API key below and paste your OpenRouter key.";
+    if (json.error || !json.content) return "Hmm, I couldn't reach my brain just now — tap 🔑 API KEY at the top and paste your OpenRouter key.";
     return json.content[0].text;
   }
 
@@ -404,7 +404,7 @@ body {
     // wait for the real answer from the mentor, then swap the loader for it
     let replyText;
     try { replyText = await askNova(text); }
-    catch (e) { replyText = "Hmm, I couldn't reach my brain just now — tap 🔑 API key below and paste your OpenRouter key."; }
+    catch (e) { replyText = "Hmm, I couldn't reach my brain just now — tap 🔑 API KEY at the top and paste your OpenRouter key."; }
 
     loader.stop();
     loader.el.innerHTML = '<div class="bubble"><span class="tagchip">Nova</span>' + revealMarkup(highlightReply(replyText)) + '</div>';
