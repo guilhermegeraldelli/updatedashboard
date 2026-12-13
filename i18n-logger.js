@@ -54,6 +54,8 @@
     'warm-up': 'aquecimento', '+ warm-up': '+ aquecimento', 'done →': 'feito →',
     'Add a warm-up set': 'Adicionar série de aquecimento', 'Remove this warm-up': 'Remover este aquecimento',
     'Warm-up set: tap to make it a working set': 'Aquecimento: toque para virar série válida',
+    'Default rest': 'Descanso padrão',
+    'Applies to every exercise. Warm-up sets never start a rest.': 'Vale para todos os exercícios. Séries de aquecimento não iniciam descanso.',
     'Tap to make this a warm-up set': 'Toque para virar série de aquecimento',
     'Move up': 'Subir', 'Move down': 'Descer',
     'Your lifts': 'Seus exercícios',

@@ -989,6 +989,11 @@
     return LIFTS;
   }
   function saveLog(){ try { localStorage.setItem(STORE2, JSON.stringify(DATA)); } catch(e){} }
+  // Rest between working sets: your default (Settings, synced with DATA) unless a
+  // lift has its own (tune). Warm-up sets never start a rest.
+  const defaultRest = () => (DATA && isFinite(DATA.defaultRest)) ? DATA.defaultRest : 150;
+  const restOf = lift => (lift && lift.rest != null) ? lift.rest : defaultRest();
+  const fmtClock = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
   function getLift(id){ return LIFTS.find(l => l.id === id); }
   function updateLift(id, patch){
     const lift = getLift(id); if (!lift) return;
@@ -1480,7 +1485,7 @@
     const did  = wDisp(set.weight) + ' ' + u + ' × ' + set.reps;
     const plan = lift.targetSets + ' × ' + lift.targetReps + ' at ' + wDisp(lift.weight) + ' ' + u;
     const tail = rcNext(lift)
-      ? 'I am resting ' + rcFmt(lift.rest ?? 150) + ' before my next set. Give me one specific cue to hit my next set clean, and tell me whether that rest is right for this lift.'
+      ? 'I am resting ' + rcFmt(restOf(lift)) + ' before my next set. Give me one specific cue to hit my next set clean, and tell me whether that rest is right for this lift.'
       : 'That was my last set of this lift. Tell me how it looks against my plan, and one thing to focus on next time.';
     return 'I just did a ' + (isWarm(set) ? 'warm-up set' : 'set') + ' of ' + lift.name + ' (tier ' + lift.tier + '): ' + did + '. My plan is ' + plan + '. ' +
       tail + ' Keep it to two or three sentences, no preamble.' + (window.dashLang === 'pt' ? ' Reply in Brazilian Portuguese (pt-BR).' : '');
@@ -1502,7 +1507,8 @@
   }
   function restCoachStart(lift, set){
     if (!rcEl) return;
-    const restSec = lift.rest ?? 150;
+    if (isWarm(set)) return;                    // a warm-up set has no rest
+    const restSec = restOf(lift);
     if (restSec <= 0){ rcDismiss(); return; }   // rest turned off: no timer, no card
     rcLift = lift; rcSet = set; rcOver = false;
     rcTotal = restSec; rcRemain = rcTotal;
@@ -1665,8 +1671,8 @@
   function openTune(lift){
     const unit = uLabel(lift.perHand);
     const muscleLabel = { chest:'Chest', shoulders:'Shoulders', arms:'Arms', back:'Back', legs:'Legs', core:'Core' }[lift.muscle] || 'Lift';
-    const DEFAULT_REST = 150;
-    const d = { weight: lift.weight, targetSets: lift.targetSets, targetReps: lift.targetReps, rest: lift.rest ?? DEFAULT_REST };
+    const DEFAULT_REST = defaultRest();
+    const d = { weight: lift.weight, targetSets: lift.targetSets, targetReps: lift.targetReps, rest: restOf(lift) };
     const fmtRest = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
     const stepRow = (k, icon, label, val) =>
       '<div class="tune-row"><span class="tune-left"><span class="tune-ico">' + SVG(icon) + '</span><span class="tune-lab"><span class="tune-k">' + label + '</span></span></span>' +
@@ -1705,7 +1711,7 @@
       sheet.querySelector('[data-act="cancel"]').onclick = closeSheet;
       sheet.querySelector('[data-act="save"]').onclick = () => {
         readW();
-        updateLift(lift.id, l => ({ weight: d.weight, targetSets: d.targetSets, targetReps: d.targetReps, rest: d.rest, sets: reshapeSets(l, d.targetSets) }));
+        updateLift(lift.id, l => ({ weight: d.weight, targetSets: d.targetSets, targetReps: d.targetReps, rest: d.rest === DEFAULT_REST ? undefined : d.rest, sets: reshapeSets(l, d.targetSets) }));
         render(); closeSheet();
       };
     }
@@ -2631,6 +2637,11 @@
           '<span class="set-cap">Storage stays in kg. Toggle changes display only.</span></span>' +
           '<span class="unit-toggle" id="setUnit"><button class="unit-opt" data-u="kg" type="button">kg</button>' +
           '<button class="unit-opt" data-u="lb" type="button">lbs</button></span></div>' +
+        '<div class="set-row"><span class="set-lab"><span class="set-k">Default rest</span>' +
+          '<span class="set-cap">Applies to every exercise. Warm-up sets never start a rest.</span></span>' +
+          '<span class="tune-ctrl"><button class="tune-step" data-rest="-1" type="button" aria-label="less rest">&minus;</button>' +
+          '<span class="tune-val" id="setRestVal">' + (defaultRest() ? fmtClock(defaultRest()) : 'off') + '</span>' +
+          '<button class="tune-step" data-rest="1" type="button" aria-label="more rest">+</button></span></div>' +
       '</div>' +
       '<div class="set-danger"><button class="set-reset" id="setReset">' +
         '<span class="set-reset-t">Reset everything</span>' +
@@ -2639,6 +2650,14 @@
     );
     paintUnitToggle();
     sheet.querySelectorAll('#setUnit .unit-opt').forEach(b => b.onclick = () => setUnit(b.dataset.u));
+    sheet.querySelectorAll('[data-rest]').forEach(b => b.onclick = () => {
+      const v = Math.min(600, Math.max(0, defaultRest() + parseInt(b.dataset.rest, 10) * 15));
+      DATA.defaultRest = v;
+      // "applies to every exercise": drop per-lift rests so all lifts follow the default
+      DATA.days.forEach(day => (day.lifts || []).forEach(l => { delete l.rest; }));
+      saveLog();
+      sheet.querySelector('#setRestVal').textContent = v ? fmtClock(v) : 'off';
+    });
     const rb = sheet.querySelector('#setReset');
     let armed = false;
     rb.onclick = () => {
