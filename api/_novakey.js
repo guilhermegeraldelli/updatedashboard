@@ -56,9 +56,14 @@ async function saveKey(key) {
   if (!r.ok) throw new Error('Supabase write ' + r.status);
 }
 
+// The database does not allow deletes, so "clear" blanks the row instead.
 async function clearKey() {
-  const r = await fetch(REST + '?key=eq.' + ROW, { method: 'DELETE', headers: HEADERS });
-  if (!r.ok) throw new Error('Supabase delete ' + r.status);
+  const r = await fetch(REST + '?on_conflict=key', {
+    method: 'POST',
+    headers: Object.assign({ Prefer: 'resolution=merge-duplicates' }, HEADERS),
+    body: JSON.stringify({ key: ROW, data: {}, updated_at: new Date().toISOString() }),
+  });
+  if (!r.ok) throw new Error('Supabase write ' + r.status);
 }
 
 module.exports = { getSavedKey, getStatus, saveKey, clearKey };

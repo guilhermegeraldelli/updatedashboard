@@ -37,6 +37,7 @@ window.PatronDB = (function () {
   const SNAP_KEY = 'patron-device-snapshot'; // the single row holding the device blob
   const TS_KEY = 'po_snapshot_ts';           // ts of the snapshot we're in sync with
   const PH_KEY = 'po_snapshot_hash';         // hash of the data we last synced
+  const BASE_KEY = 'po_snapshot_base';       // the blob as of the last sync (merge base)
 
   function _connect(u, k) {
     ready = !!(u && k && window.supabase && u.indexOf('PASTE-') !== 0);
@@ -54,7 +55,7 @@ window.PatronDB = (function () {
   function _skip(k) {
     return !k
       || k.indexOf('po_supabase') === 0
-      || k === TS_KEY || k === PH_KEY
+      || k === TS_KEY || k === PH_KEY || k === BASE_KEY
       || k === 'patron_theme'                   // theme is a per-device preference
       || k === 'peak_schedule_v1'               // schedule is regenerated from the file (seed) — never sync stale tasks
       || k === 'po_sched_purged'                // per-device flag for the one-time cloud schedule purge
@@ -103,32 +104,159 @@ window.PatronDB = (function () {
   function _hash(blob) {
     const keys = Object.keys(blob).sort();
     let s = '';
-    for (const k of keys) s += k + '' + blob[k] + '';
+    for (const k of keys) s += k + '\u0001' + blob[k] + '\u0002';
     return s;
   }
-  function _localTs() { const n = parseInt(localStorage.getItem(TS_KEY) || '0', 10); return isNaN(n) ? 0 : n; }
-  function _setSynced(ts, hash) {
-    try { localStorage.setItem(TS_KEY, String(ts)); localStorage.setItem(PH_KEY, hash); } catch (_) {}
+  function _setSynced(ts, blob) {
+    const hash = _hash(blob);
+    try {
+      localStorage.setItem(TS_KEY, String(ts));
+      localStorage.setItem(PH_KEY, hash);
+      localStorage.setItem(BASE_KEY, JSON.stringify(blob));
+    } catch (_) {}
     _lastSyncedHash = hash;
+  }
+  function _base() {
+    try { const b = JSON.parse(localStorage.getItem(BASE_KEY) || 'null'); return b && typeof b === 'object' ? b : null; } catch (_) { return null; }
   }
 
   let _lastSyncedHash = localStorage.getItem(PH_KEY);
   let _pushTimer = null;
 
-  async function _pushNow() {
-    if (!sb) return 0;
-    const blob = _gather();
-    const hash = _hash(blob);
-    const ts = Date.now();
+  /* ---- three-way merge ---- */
+  function _parse(v) { try { return JSON.parse(v); } catch (_) { return v; } }
+  function _eq(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
+  function _isObj(v) { return v && typeof v === 'object' && !Array.isArray(v); }
+  function _idOf(x) { return _isObj(x) ? (x.id != null ? 'id:' + x.id : x.t != null ? 't:' + x.t : x.ts != null ? 'ts:' + x.ts : null) : null; }
+  const MISSING = undefined;
+  function _merge3(base, local, cloud) {
+    if (_eq(local, base)) return cloud;          // only the cloud changed (or nothing)
+    if (_eq(cloud, base)) return local;          // only this device changed
+    if (_eq(local, cloud)) return local;
+    if (_isObj(local) && _isObj(cloud)) {
+      const b = _isObj(base) ? base : {}, out = {};
+      const keys = Object.keys(cloud).concat(Object.keys(local).filter(k => !(k in cloud)));
+      for (const k of keys) { const v = _merge3(b[k], local[k], cloud[k]); if (v !== MISSING) out[k] = v; }
+      return out;
+    }
+    if (Array.isArray(local) && Array.isArray(cloud) && local.concat(cloud).every(x => _idOf(x))) {
+      const bm = {}, lm = {}, cm = {};
+      (Array.isArray(base) ? base : []).forEach(x => { if (_idOf(x)) bm[_idOf(x)] = x; });
+      local.forEach(x => { lm[_idOf(x)] = x; });
+      cloud.forEach(x => { cm[_idOf(x)] = x; });
+      const order = cloud.map(_idOf).concat(local.map(_idOf).filter(id => !(id in cm)));
+      const out = [];
+      for (const id of order) { const v = _merge3(bm[id], lm[id], cm[id]); if (v !== MISSING) out.push(v); }
+      return out;
+    }
+    return cloud;                                 // a true clash: the device that saved first wins
+  }
+  // blob values are raw localStorage strings; undefined = key absent
+  function _mergeBlobs(base, local, cloud) {
+    const out = {};
+    const keys = new Set(Object.keys(base).concat(Object.keys(local), Object.keys(cloud)));
+    keys.forEach(function (k) {
+      const b = base[k], l = local[k], c = cloud[k];
+      let v;
+      if (l === b) v = c;
+      else if (c === b || c === l) v = l;
+      else if (l === MISSING || c === MISSING) v = (l === MISSING ? c : l);  // deleted on one side, edited on the other: keep the edit
+      else {
+        const m = _merge3(_parse(b), _parse(l), _parse(c));
+        v = (typeof m === 'string' && _parse(c) === c) ? m : JSON.stringify(m);
+      }
+      if (v !== MISSING && v !== null) out[k] = v;
+    });
+    return out;
+  }
+
+  async function _fetchSnapshot() {
+    if (!sb) return null;
     try {
-      await sb.from('app_state').upsert(
-        { key: SNAP_KEY, data: { blob: blob, ts: ts }, updated_at: new Date(ts).toISOString() },
-        { onConflict: 'key' }
-      );
-      _setSynced(ts, hash);
-      return ts;
+      const { data, error } = await sb.from('app_state').select('data,updated_at').eq('key', SNAP_KEY).maybeSingle();
+      if (error) return { error: true };
+      if (data && data.data && data.data.blob) return { blob: data.data.blob, ts: data.data.ts || 0, updated_at: data.updated_at };
+      return null;
+    } catch (_) { return { error: true }; }
+  }
+  // Write only if nobody else wrote since we read (compare-and-swap on updated_at).
+  async function _write(blob, prev) {
+    const ts = Date.now();
+    const row = { data: { blob: blob, ts: ts }, updated_at: new Date(ts).toISOString() };
+    try {
+      if (prev && prev.updated_at) {
+        const { data, error } = await sb.from('app_state').update(row).eq('key', SNAP_KEY).eq('updated_at', prev.updated_at).select('key');
+        if (error) return 0;
+        return data && data.length ? ts : -1;     // -1 = someone else wrote first
+      }
+      const { error } = await sb.from('app_state').insert(Object.assign({ key: SNAP_KEY }, row));
+      return error ? -1 : ts;
     } catch (_) { return 0; }
   }
+
+  // Once we decide to reload onto fresh data, ignore the page's own late
+  // writes (it would otherwise save its stale in-memory copy back over it).
+  let _reloading = false;
+  const _origSet = localStorage.setItem.bind(localStorage);
+  try {
+    localStorage.setItem = function (k, v) { if (_reloading && !_skip(k)) return; return _origSet(k, v); };
+  } catch (_) {}
+  function _reloadOnce() {
+    // allow up to 3 sync reloads in 20 s, so a bad loop can never trap the page
+    let n = [];
+    try { n = JSON.parse(sessionStorage.getItem('patron_snapadopt_log') || '[]').filter(t => Date.now() - t < 20000); } catch (_) {}
+    if (n.length >= 3) return false;
+    n.push(Date.now());
+    try { sessionStorage.setItem('patron_snapadopt_log', JSON.stringify(n)); } catch (_) {}
+    _reloading = true;
+    location.reload();
+    return true;
+  }
+
+  // Merge this device with the cloud, push what this device changed, pull the rest.
+  let _running = false, _again = false;
+  async function _reconcile(allowReload) {
+    if (!ready || _reloading) return;
+    if (_running) { _again = true; return; }
+    _running = true;
+    try {
+      for (let attempt = 0; attempt < 4; attempt++) {
+        const snap = await _fetchSnapshot();
+        if (snap && snap.error) return;                       // offline: try again later
+        const local = _gather();
+        let base = _base();
+        if (!base) {
+          // first run of this version: if we had nothing unsynced, trust the cloud;
+          // if we did, those edits count as ours
+          // (keys this device never had are not "deleted here": they stay out of base)
+          const dirty = _hash(local) !== _lastSyncedHash;
+          base = {};
+          if (!dirty) base = local;                           // nothing unsynced: every difference is the cloud's
+          else if (snap) { for (const k in snap.blob) if (local[k] === snap.blob[k]) base[k] = snap.blob[k]; }
+        }
+        const cloud = snap ? snap.blob : {};
+        const merged = _mergeBlobs(base, local, cloud);
+
+        let ts = snap ? snap.ts : Date.now();
+        if (!snap || _hash(merged) !== _hash(cloud)) {
+          ts = await _write(merged, snap);
+          if (ts === -1) continue;                            // lost the race: re-read and merge again
+          if (!ts) return;                                    // network error: keep local, retry later
+        }
+        _setSynced(ts, merged);
+        if (_hash(merged) !== _hash(local)) {
+          for (const k in merged) if (localStorage.getItem(k) !== merged[k]) { try { _origSet(k, merged[k]); } catch (_) {} }
+          for (const k in local) if (!(k in merged)) { try { localStorage.removeItem(k); } catch (_) {} }
+          if (allowReload && _reloadOnce()) return;
+        }
+        return;
+      }
+    } finally {
+      _running = false;
+      if (_again && !_reloading) { _again = false; setTimeout(function () { _reconcile(true); }, 50); }
+    }
+  }
+  async function _pushNow() { await _reconcile(true); return Number(localStorage.getItem(TS_KEY)) || 0; }
   function _schedulePush() {
     if (!ready) return;
     if (_pushTimer) clearTimeout(_pushTimer);
@@ -136,49 +264,7 @@ window.PatronDB = (function () {
   }
   function _pushIfChanged() {
     if (!ready) return;
-    if (_hash(_gather()) !== _lastSyncedHash) _pushNow();
-  }
-
-  async function _fetchSnapshot() {
-    if (!sb) return null;
-    try {
-      const { data, error } = await sb.from('app_state').select('data').eq('key', SNAP_KEY).maybeSingle();
-      if (!error && data && data.data && data.data.blob) return { blob: data.data.blob, ts: data.data.ts || 0 };
-    } catch (_) {}
-    return null;
-  }
-  // Write a cloud snapshot's keys into localStorage. Additive/overwrite — never
-  // deletes local-only keys, so it can't wipe data the cloud hasn't seen.
-  function _adopt(blob) {
-    let changed = false;
-    for (const k in blob) {
-      if (_skip(k)) continue;
-      if (localStorage.getItem(k) !== blob[k]) { try { localStorage.setItem(k, blob[k]); changed = true; } catch (_) {} }
-    }
-    return changed;
-  }
-
-  // Newest snapshot wins. cloud newer -> adopt (+reload once). else, if this
-  // device has unpushed edits (or the cloud has no snapshot yet) -> push up.
-  async function _reconcile(allowReload) {
-    if (!ready) return;
-    const localTs = _localTs();
-    const dirty = (_hash(_gather()) !== _lastSyncedHash); // unpushed local edits?
-    const snap = await _fetchSnapshot();
-
-    if (snap && snap.ts > localTs) {
-      const changed = _adopt(snap.blob);
-      _setSynced(snap.ts, _hash(_gather()));
-      if (changed && allowReload) {
-        const guard = 'patron_snapadopt_' + snap.ts;
-        try {
-          if (!sessionStorage.getItem(guard)) { sessionStorage.setItem(guard, '1'); location.reload(); return; }
-        } catch (_) { location.reload(); return; }
-      }
-      return;
-    }
-    if (!snap || dirty) { await _pushNow(); }
-    else if (_lastSyncedHash == null) { _setSynced(localTs, _hash(_gather())); }
+    if (_hash(_gather()) !== _lastSyncedHash) _reconcile(true);
   }
 
   function _startSync() {
@@ -223,14 +309,8 @@ window.PatronDB = (function () {
   })();
 
   /* ---- explicit helpers (kept for the ☁ panel / any caller) ---- */
-  async function pushAll() { const ts = await _pushNow(); return { ok: !!ts, n: Object.keys(_gather()).length }; }
-  async function pullAll() {
-    const snap = await _fetchSnapshot();
-    if (!snap) return { ok: false, n: 0 };
-    _adopt(snap.blob); _setSynced(snap.ts, _hash(_gather()));
-    try { sessionStorage.setItem('patron_snapadopt_' + snap.ts, '1'); } catch (_) {}
-    return { ok: true, n: Object.keys(snap.blob).length };
-  }
+  async function pushAll() { await _reconcile(false); return { ok: true, n: Object.keys(_gather()).length }; }
+  async function pullAll() { await _reconcile(false); return { ok: true, n: Object.keys(_gather()).length }; }
 
   return { isCloud, cfgUrl, cfgKey, get, set, subscribe, uploadImage, deleteImage, pushAll, pullAll };
 })();
