@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#000000" />
+<title>Dashboard</title>
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="icon" type="image/svg+xml" href="icon.svg" />
+<script src="i18n-hub.js"></script>
+<script src="i18n.js"></script>
+<link rel="stylesheet" href="pagehead.css?v=1" />
+<!--
+  One page per theme. The header + tab bar live here; the chosen app loads
+  underneath in a frame, so every app keeps its own code, data and sync.
+  group.html?g=training#logger  opens the Training group on the Logger tab.
+-->
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:#000;color:#fff;font-family:Inter,system-ui,sans-serif}
+  body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
+  .atmos{position:fixed;inset:0;z-index:0;pointer-events:none;
+    background:radial-gradient(ellipse 70% 40% at 50% -4%,rgba(110,231,183,.14),transparent 60%),linear-gradient(180deg,#07140e 0%,#030806 40%,#000 100%)}
+  .gp-top{position:relative;z-index:1;flex:none;width:100%;max-width:1160px;margin:0 auto;padding:22px 18px 12px}
+  .gp-top .ph{margin:0 0 14px;gap:10px}
+  .gp-top .ph-title{font-size:34px}
+  .gp-tabs{display:inline-flex;flex-wrap:wrap;gap:4px;padding:4px;border:1px solid rgba(255,255,255,.08);border-radius:999px;background:rgba(255,255,255,.025)}
+  .gp-tab{appearance:none;background:transparent;border:0;cursor:pointer;color:rgba(255,255,255,.55);font-family:'JetBrains Mono',ui-monospace,monospace;
+    font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;padding:9px 16px;border-radius:999px;text-decoration:none;
+    transition:color .2s,background .2s}
+  .gp-tab:hover{color:rgba(255,255,255,.8)}
+  .gp-tab.on{background:#6EE7B7;color:#04130c;font-weight:600}
+  .gp-frame{position:relative;z-index:1;flex:1;min-height:0;border-top:1px solid rgba(255,255,255,.06)}
+  .gp-frame iframe{display:block;width:100%;height:100%;border:0;background:#000}
+  @media (max-width:560px){
+    .gp-top{padding:16px 14px 10px}
+    .gp-top .ph-title{font-size:28px}
+    .gp-top .ph-sub{display:none}
+    .gp-top .ph{margin-bottom:10px}
+    .gp-tab{font-size:10.5px;padding:8px 12px;letter-spacing:.08em}
+  }
+</style>
+</head>
+<body>
+<div class="atmos" aria-hidden="true"></div>
+<div class="gp-top">
+  <header class="ph">
+    <a class="ph-back" href="index.html"><span>←</span> Liam</a>
+    <div class="ph-row">
+      <div class="ph-text"><h1 class="ph-title" id="gpTitle"></h1><p class="ph-sub" id="gpSub"></p></div>
+      <div class="ph-controls"></div>
+    </div>
+  </header>
+  <nav class="gp-tabs" id="gpTabs" role="tablist"></nav>
+</div>
+<div class="gp-frame"><iframe id="gpFrame" title="App"></iframe></div>
+<script>
+(function(){
+  var GROUPS = {
+    health:   { title:'Health',   sub:'Supplements · caffeine · meds · food · water · recovery',
+                tabs:[['enhancers','Enhancers','enhancers.html'],['food','Food & Water','food.html'],['band','Fitness Band','fitband.html']] },
+    training: { title:'Training', sub:'Workouts · sets & reps · body progress',
+                tabs:[['gym','Gym','gym.html'],['logger','Logger','logger.html'],['progress','Progress','progress.html']] },
+    peak:     { title:'Peak',     sub:'Daily readiness · energy curve',
+                tabs:[['tracker','Tracker','peak.html'],['standalone','Standalone','peak-standalone.html']] },
+    nova:     { title:'Nova',     sub:'Your AI mentor · avatar · studio',
+                tabs:[['mentor','Mentor','mentor.html'],['avatar','AI Mentor','ai-avatar-2.html'],['studio','Nova Studio','nova-studio.html']] }
+  };
+  var key = (new URLSearchParams(location.search).get('g') || '').toLowerCase();
+  var g = GROUPS[key];
+  if (!g){ location.replace('index.html'); return; }
+  var tr = function(s){ return window.dashTr ? window.dashTr(s) : s; };
+  document.title = g.title;
+  document.getElementById('gpTitle').textContent = g.title;
+  document.getElementById('gpSub').textContent = g.sub;
+  var tabsEl = document.getElementById('gpTabs');
+  tabsEl.innerHTML = g.tabs.map(function(t){
+    return '<a class="gp-tab" role="tab" href="#' + t[0] + '" data-tab="' + t[0] + '">' + t[1] + '</a>';
+  }).join('');
+  var frame = document.getElementById('gpFrame');
+
+  // Inside the frame, the app's own back button and EN|PT switch are redundant
+  // (this page has both), and any link back to the hub must leave the frame.
+  var HIDE = '.ph-back,.lg-back,.lang-switch,.lang-switch-row,.lang-switch-float,a.back,a.backLink,a.en-back{display:none!important}'
+           + '.ph:has(> .ph-back:only-child){display:none!important}';
+  frame.addEventListener('load', function(){
+    try {
+      var d = frame.contentDocument; if (!d) return;
+      var st = d.createElement('style'); st.textContent = HIDE; d.head.appendChild(st);
+      d.addEventListener('click', function(e){
+        var a = e.target.closest && e.target.closest('a[href]'); if (!a) return;
+        var h = a.getAttribute('href') || '';
+        if (/^(\.\/)?index\.html([?#].*)?$/.test(h) || h === './' || h === '/'){ e.preventDefault(); location.href = 'index.html'; }
+      }, true);
+      var t = g.tabs.find(function(x){ return x[0] === current; });
+      if (t) document.title = tr(g.title) + ' · ' + tr(t[1]);
+    } catch(e){}
+  });
+
+  var current = null;
+  function show(id){
+    var t = g.tabs.find(function(x){ return x[0] === id; }) || g.tabs[0];
+    if (t[0] === current) return;
+    current = t[0];
+    tabsEl.querySelectorAll('.gp-tab').forEach(function(b){
+      var on = b.dataset.tab === current; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    frame.src = t[2];
+    if (location.hash.slice(1) !== current) history.replaceState(null, '', '#' + current);
+  }
+  tabsEl.addEventListener('click', function(e){
+    var b = e.target.closest('[data-tab]'); if (!b) return;
+    e.preventDefault(); show(b.dataset.tab);
+  });
+  window.addEventListener('hashchange', function(){ show(location.hash.slice(1)); });
+  show(location.hash.slice(1));
+})();
+</script>
+<script src="brand.js?v=16"></script>
+</body>
+</html>
