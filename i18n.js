@@ -119,6 +119,8 @@
     "Enhancers": "Suplementação", "supplements · stimulants · meds — one stack": "suplementos · estimulantes · remédios — um só stack",
     "Food & Water": "Comida e Água", "hydration target · daily macros": "meta de hidratação · macros do dia",
     "Dashboard": "Painel",
+    "Mentor": "Mentor", "Nova · live chat + cozy thinking": "Nova · chat ao vivo + pensamento aconchegante",
+    "AI Mentor": "Mentor IA", "Nova · 3D avatar + animation kit": "Nova · avatar 3D + kit de animações",
     "Peak": "Peak", "Daily readiness · energy curve": "Prontidão diária · curva de energia",
     // page titles
     'Health': 'Saúde',

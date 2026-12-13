@@ -44,7 +44,10 @@ body {
   -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: transparent; }
 .bar .brand-sub { font-family: ui-monospace, monospace; font-size: 11px; letter-spacing: 0.22em; text-transform: uppercase; color: rgba(233,236,245,0.4); }
 .bar .spacer { flex: 1; }
-.bar .palettes { display: flex; gap: 8px; }
+.palettes { display: flex; gap: 8px; }
+/* standard page header (pagehead.css), aligned with the content below */
+.ph-wrap { max-width: 1180px; margin: 0 auto; padding: 32px 22px 0; }
+.ph-wrap .ph { margin-bottom: 4px; }
 .pal { width: 26px; height: 26px; border-radius: 8px; cursor: pointer; border: 2px solid rgba(255,255,255,0.15); transition: transform .15s, border-color .15s; }
 .pal:hover { transform: translateY(-2px); }
 .pal.active { border-color: #fff; transform: scale(1.08); }
@@ -158,17 +161,18 @@ body {
 @keyframes czSlide { from{ transform: translateX(-120%) } to{ transform: translateX(320%) } }
 @media (prefers-reduced-motion: reduce) { .cz, .cz *, .cz .cz-bar span { animation: none !important } .cz .cz-bar span { width: 100%; opacity:.5 } }
 </style>
+<link rel="stylesheet" href="pagehead.css?v=1">
 </head>
 <body>
-  <nav class="bar">
-    <a href="index.html" class="back">← Dashboard</a>
-    <div>
-      <div class="brand">Nova</div>
-      <div class="brand-sub">AI Mentor</div>
-    </div>
-    <div class="spacer"></div>
-    <div class="palettes" id="palettes"></div>
-  </nav>
+  <div class="ph-wrap">
+    <header class="ph">
+      <a class="ph-back" href="index.html"><span>←</span> Liam</a>
+      <div class="ph-row">
+        <div class="ph-text"><h1 class="ph-title">Mentor</h1><p class="ph-sub">Nova · live chat + cozy thinking</p></div>
+        <div class="ph-controls"><div class="palettes" id="palettes"></div></div>
+      </div>
+    </header>
+  </div>
 
   <div class="wrap">
     <!-- LEFT: the living companion -->

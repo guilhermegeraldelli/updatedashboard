@@ -41,6 +41,8 @@ body {
 .tabs button.copyAll:hover { color: #05060c; filter: brightness(1.08); }
 .tabs button.autoTour { border-color: rgba(167,139,250,0.4); color: #a78bfa; margin-left: 10px; }
 .tabs button.autoTour.on { color: #05060c; background: #a78bfa; border-color: #a78bfa; }
+.ph-wrap { max-width: 1100px; margin: 0 auto; padding: 32px 24px 0; }
+.ph-wrap .ph { margin-bottom: 20px; }
 .view { display: none; }
 
 /* auto-tour caption — what's playing now, fades in/out under Nova's name */
@@ -472,11 +474,22 @@ body {
 .play-all .pa-bars i:nth-child(1){ height: 6px } .play-all .pa-bars i:nth-child(2){ height: 12px; animation-delay:.15s } .play-all .pa-bars i:nth-child(3){ height: 8px; animation-delay:.3s }
 @keyframes paBars { 0%,100%{ transform: scaleY(0.5) } 50%{ transform: scaleY(1) } }
 </style>
+<link rel="stylesheet" href="pagehead.css?v=1">
 </head>
 <body>
+  <!-- standard page header (pagehead.css) -->
+  <div class="ph-wrap">
+    <header class="ph">
+      <a class="ph-back" href="index.html"><span>←</span> Liam</a>
+      <div class="ph-row">
+        <div class="ph-text"><h1 class="ph-title">AI Mentor</h1><p class="ph-sub">Nova · 3D avatar + animation kit</p></div>
+        <div class="ph-controls"></div>
+      </div>
+    </header>
+  </div>
+
   <!-- TAB BAR -->
   <nav class="tabs">
-    <a href="index.html" style="font-family:ui-monospace,monospace;font-size:12px;letter-spacing:0.12em;text-transform:uppercase;color:rgba(233,236,245,0.55);text-decoration:none;padding:9px 18px;border-radius:999px;border:1px solid transparent;display:inline-flex;align-items:center;transition:.2s;margin-right:6px;" onmouseover="this.style.color='#e9ecf5'" onmouseout="this.style.color='rgba(233,236,245,0.55)'">← Dashboard</a>
     <button data-tab="avatar" class="active">Avatar + Animations</button>
     <button data-tab="variants">Variants</button>
     <button data-tab="behave">Behaviors</button>
