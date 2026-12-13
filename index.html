@@ -323,6 +323,7 @@ body{ background:#000 !important; font-family:'Inter',-apple-system,sans-serif; 
 /* tile cascade entrance + hover glow + parallax */
 .bento .card{ opacity:0; transform:translateY(12px) scale(.97); animation:vk-tile-in .8s var(--ease-premium) forwards; }
 @keyframes vk-tile-in{ to{ opacity:1; transform:none } }
+html.intro-done .card, html.intro-done .bento .card{ animation-duration:0s !important; animation-delay:0s !important; }
 .bento .card:nth-child(1){animation-delay:.10s}.bento .card:nth-child(2){animation-delay:.16s}.bento .card:nth-child(3){animation-delay:.22s}.bento .card:nth-child(4){animation-delay:.28s}.bento .card:nth-child(5){animation-delay:.34s}.bento .card:nth-child(6){animation-delay:.40s}.bento .card:nth-child(7){animation-delay:.46s}.bento .card:nth-child(8){animation-delay:.52s}.bento .card:nth-child(9){animation-delay:.58s}.bento .card:nth-child(n+10){animation-delay:.64s}
 .card{ transition:transform .48s var(--ease-premium), border-color .2s var(--ease), box-shadow .3s var(--ease) !important; }
 .card:hover{ border-color:rgba(110,231,183,.35) !important; box-shadow:0 0 40px rgba(110,231,183,.08) !important; }
@@ -767,10 +768,25 @@ function remindersHtml(){
       : '<a class="reminderChip" href="' + r.file + '"><span class="reminderDot"></span><span aria-hidden>' + r.icon + '</span> ' + r.text + ' <span class="reminderGo" aria-hidden>→</span></a>').join('')
     + '</div>';
 }
+// The page re-renders when Whoop / Fitbit / Apple data arrives (seconds after
+// load). Rebuilding everything replayed the tiles' entrance animation and reset
+// the live strip, so: skip a render that changes nothing, swap only the tile grid
+// when only it changed, and play the entrance animation once per visit.
+let lastRender = null;
 function render(){
   try { const bn = brandName(); document.title = (bn === 'Dashboard' ? 'Dashboard' : bn + ' · dashboard'); } catch(e){}
-  document.getElementById('app').innerHTML =
-    headerHtml() + tickerHtml() + remindersHtml() + '<div class="bento">' + vitalsTileHtml() + APPS.map(cardHtml).join('') + '</div>';
+  const app = document.getElementById('app');
+  const top = headerHtml() + tickerHtml() + remindersHtml();
+  const bento = '<div class="bento">' + vitalsTileHtml() + APPS.map(cardHtml).join('') + '</div>';
+  const oldBento = app.querySelector(':scope > .bento');
+  if (lastRender && lastRender.top === top && lastRender.bento === bento && oldBento) { /* nothing changed */ }
+  else if (lastRender && lastRender.top === top && oldBento) {
+    const t = document.createElement('template'); t.innerHTML = bento; oldBento.replaceWith(t.content);
+  } else {
+    app.innerHTML = top + bento;
+  }
+  if (!lastRender) setTimeout(() => document.documentElement.classList.add('intro-done'), 1600);
+  lastRender = { top, bento };
   renderModal();
 }
 
