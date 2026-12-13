@@ -21,8 +21,15 @@
   var THEME_CSS = N + '.themeBtn{color:rgba(255,255,255,.62)!important}'
     + N + '.themeBtn:hover{color:rgba(255,255,255,.88)!important}'
     + N + '.themeBtn.themeBtnActive{color:#fff!important}';
+  // Inside a frame, anything that paints a full-screen layer stops at the frame's
+  // top edge and draws a line under the group header — so those go see-through:
+  // Peak's film grain, and Logger's first-run sheet (the page behind it is hidden
+  // while it's open, so it doesn't show through).
+  var FRAME_SEAMLESS = 'html:root .grain{display:none!important}'
+    + 'html:root .su-veil{background:transparent!important}'
+    + 'html:root body:has(>.su-veil:not(.off))>*:not(.su-veil){visibility:hidden!important}';
   var FRAME_CSS = 'html:root{color-scheme:dark!important}html:root,html:root body{background:transparent!important;background-color:transparent!important}'
-    + OWN + '{display:none!important}' + CLEAR;
+    + OWN + '{display:none!important}' + CLEAR + FRAME_SEAMLESS;
   var TOP_CSS = 'html:root{background:#000!important}html:root body{background:transparent!important}'
     + OWN + '{display:none!important}' + CLEAR
     + '.bg-atmos{position:fixed;inset:0;z-index:-2;pointer-events:none;background:'
