@@ -2,6 +2,16 @@
    Lift names and day names stay as written: they are the user's own labels. */
 (function () {
   var exact = {
+    /* gym: workout session + rename */
+    'Ready when you are': 'Quando estiver pronto',
+    'Start workout': 'Iniciar treino',
+    'Workout in progress': 'Treino em andamento',
+    'Finish workout': 'Finalizar treino',
+    'Workout finished': 'Treino finalizado',
+    'Nice work.': 'Bom trabalho.',
+    'No sets logged in this workout. Finish it anyway?': 'Nenhuma série registrada neste treino. Finalizar mesmo assim?',
+    'time': 'tempo', 'sets': 'séries', 'set': 'série', 'lifted': 'levantados', 'Done': 'Pronto',
+    'tap to rename': 'toque para renomear', 'Renamed': 'Renomeado', 'day': 'dia', 'days': 'dias', 'Logger': 'Registro',
     /* interface */
     'Workout logger': 'Diário de treino',
     'Today’s session': 'Sessão de hoje',
