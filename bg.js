@@ -38,6 +38,26 @@
   (document.head || document.documentElement).appendChild(st);
   if (framed) return;
 
+  // Keep content clear of the notch / Dynamic Island when the app runs from the
+  // home screen (content can draw under the status bar there). Pages whose body
+  // already pads for it are left alone; a page that handles it itself sets
+  // <html data-safe-own>.
+  function safeTop() {
+    var root = document.documentElement;
+    if (root.hasAttribute('data-safe-own') || !document.body) return;
+    var pr = document.createElement('div');
+    pr.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:env(safe-area-inset-top,0px);visibility:hidden;pointer-events:none';
+    document.body.appendChild(pr);
+    var inset = pr.getBoundingClientRect().height; pr.remove();
+    root.style.paddingTop = '';
+    var have = parseFloat(getComputedStyle(document.body).paddingTop) || 0;
+    // a body already padded at least that far handles it; otherwise add the full
+    // inset so the page keeps its usual spacing below the island
+    if (inset > 0.5 && have < inset - 0.5) root.style.paddingTop = inset + 'px';
+  }
+  function safeInit() { safeTop(); addEventListener('resize', safeTop); addEventListener('orientationchange', function () { setTimeout(safeTop, 300); }); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', safeInit); else safeInit();
+
   var RGB = '167,243,208';
   function mount() {
     if (document.querySelector('.bg-atmos')) return;

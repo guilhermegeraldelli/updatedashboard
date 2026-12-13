@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<script src="bg.js?v=2"></script>
+<script src="bg.js?v=3"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Workout logger</title>
@@ -760,7 +760,7 @@
   /* ===== workout: Start workout -> live timer pinned to the top -> Finish workout ===== */
   html,body{overflow-x:clip !important}   /* hidden would turn body into a scroll box and break the sticky bar */
   .wk-bar{position:relative;z-index:30;width:100%;max-width:620px;margin:0 auto 20px}
-  .wk-bar.on{position:sticky;top:10px}
+  .wk-bar.on{position:sticky;top:calc(10px + env(safe-area-inset-top,0px))}
   .wk-bar:empty{display:none}
   body.view-board .wk-bar{max-width:1160px}
   body.lib-browsing .wk-bar{display:none}
