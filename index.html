@@ -318,6 +318,30 @@ body{ background:#000 !important; font-family:'Inter',-apple-system,sans-serif; 
 .card:hover{ border-color:rgba(110,231,183,.35) !important; box-shadow:0 0 40px rgba(110,231,183,.08) !important; }
 .cardArtIcon{ transition:transform .24s var(--ease-premium); }
 @media (prefers-reduced-motion:reduce){ .bento .card,.vk-particles span{ animation:none !important; opacity:1 !important; transform:none !important; } }
+/* compact hub: every app is a short row tile (icon left, name + live stat right),
+   so the whole suite fits on about one screen */
+.bento { gap: 10px; grid-auto-rows: minmax(74px, auto); }
+.vitals { grid-row: span 4; padding: var(--space-5); }
+.bento .card { flex-direction: row; align-items: center; gap: 12px; padding: 10px 12px; min-width: 0; }
+.cardArt { aspect-ratio: auto; flex: none; width: 52px; height: 52px; border-radius: 14px; border: 1px solid var(--border); }
+.cardArt::before { -webkit-mask: radial-gradient(70% 70% at 50% 50%, #000 0%, transparent 80%); mask: radial-gradient(70% 70% at 50% 50%, #000 0%, transparent 80%); }
+.cardArtIcon svg { width: 34px; height: 34px; }
+.cardBody { flex: 1; min-width: 0; padding: 0; gap: 2px; }
+.cardName { font-size: 19px; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cardDesc { font-size: 11px; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cardFoot { margin-top: 2px; }
+.cardPriceLabel, .cardHeart { display: none; }
+.cardPriceVal { font-size: 12px; }
+.card:hover { transform: translateY(-2px) !important; }
+@media (max-width: 900px) { .vitals { grid-row: auto; grid-column: 1 / -1; } }
+@media (max-width: 520px) {
+  .bento { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; grid-auto-rows: minmax(64px, auto); }
+  .bento .card { gap: 9px; padding: 9px 10px; }
+  .cardArt { width: 40px; height: 40px; border-radius: 11px; }
+  .cardArtIcon svg { width: 27px; height: 27px; }
+  .cardName { font-size: 16px; }
+  .cardFoot { display: none; }
+}
 </style>
 </head>
 <body>
@@ -333,16 +357,17 @@ body{ background:#000 !important; font-family:'Inter',-apple-system,sans-serif; 
  * Apps in the suite — one bento card each.
  * ============================================================ */
 const APPS = [
-  { file: 'peak.html',        name: 'PEAK TRACKER', tag: 'Daily readiness · energy curve',        icon: '🔆', wide: true },
-  { file: 'peak-standalone.html', name: 'PEAK · STANDALONE', tag: 'Self-contained · share / download', icon: '📦', wide: true },
-  { file: 'finance.html',     name: 'Finance',     tag: 'Net worth · subs · orders · wishlist', icon: '💰', wide: true },
-  { file: 'gym.html',         name: 'Gym',         tag: 'Progressive overload coach',           icon: '🏋️', wide: true },
-  { file: 'enhancers.html',   name: 'Enhancers',   tag: 'Supplements · stimulants · meds',       icon: '💊', wide: true },
-  { file: 'food.html',        name: 'Food & Water', tag: 'Hydration target · daily macros',       icon: '🥤', wide: true },
-  { file: 'fitband.html',     name: 'Fitness Band', tag: 'Recovery · sleep · strain · trends',     icon: '🔋', wide: true },
-  { file: 'mentor.html',      name: 'Mentor',      tag: 'Nova · live chat + cozy thinking',       icon: '🌟', wide: true },
-  { file: 'ai-avatar-2.html', name: 'AI Mentor',   tag: 'Nova · 3D avatar + animation kit',      icon: '🪐', wide: true },
-  { file: 'nova-studio.html', name: 'Nova Studio', tag: 'Glass avatar · chat box lab · cozy loader', icon: '💠', wide: true },
+  { file: 'peak.html',        name: 'PEAK TRACKER', tag: 'Daily readiness · energy curve',        icon: '🔆' },
+  { file: 'peak-standalone.html', name: 'PEAK · STANDALONE', tag: 'Self-contained · share / download', icon: '📦' },
+  { file: 'finance.html',     name: 'Finance',     tag: 'Net worth · subs · orders · wishlist', icon: '💰' },
+  { file: 'gym.html',         name: 'Gym',         tag: 'Progressive overload coach',           icon: '🏋️' },
+  { file: 'logger.html',      name: 'Logger',      tag: 'Sets · reps · progress',                icon: '📋' },
+  { file: 'enhancers.html',   name: 'Enhancers',   tag: 'Supplements · stimulants · meds',       icon: '💊' },
+  { file: 'food.html',        name: 'Food & Water', tag: 'Hydration target · daily macros',       icon: '🥤' },
+  { file: 'fitband.html',     name: 'Fitness Band', tag: 'Recovery · sleep · strain · trends',     icon: '🔋' },
+  { file: 'mentor.html',      name: 'Mentor',      tag: 'Nova · live chat + cozy thinking',       icon: '🌟' },
+  { file: 'ai-avatar-2.html', name: 'AI Mentor',   tag: 'Nova · 3D avatar + animation kit',      icon: '🪐' },
+  { file: 'nova-studio.html', name: 'Nova Studio', tag: 'Glass avatar · chat box lab · cozy loader', icon: '💠' },
   { file: 'creator.html',     name: 'Creator',     tag: 'Schedule · accounts · analytics',       icon: '🎬' },
   { file: 'goals.html',       name: 'Goals',       tag: 'Goals & streaks',                       icon: '🎯' },
   { file: 'progress.html',    name: 'Progress',    tag: 'Photos & measurements',                 icon: '📈' },
@@ -584,6 +609,7 @@ function statFor(file){
 const ART = {
   'finance.html':'linear-gradient(135deg,#7C3AED,#22D3EE)',
   'gym.html':'linear-gradient(135deg,#F472B6,#8B5CF6)',
+  'logger.html':'linear-gradient(135deg,#6EE7B7,#22D3EE)',
   'supplements.html':'linear-gradient(135deg,#22D3EE,#7C3AED)',
   'stimulant.html':'linear-gradient(135deg,#7C3AED,#F59E0B)',
   'fitband.html':'linear-gradient(135deg,#6EE7B7,#22D3EE)',

@@ -14,7 +14,7 @@
       'PEAK TRACKER': 'PEAK TRACKER', 'Daily readiness · energy curve': 'Prontidão diária · curva de energia',
       'PEAK · STANDALONE': 'PEAK · AVULSO', 'Self-contained · share / download': 'Arquivo único · compartilhar / baixar',
       'Finance': 'Finanças', 'Net worth · subs · orders · wishlist': 'Patrimônio · assinaturas · pedidos · desejos',
-      'Gym': 'Academia', 'Progressive overload coach': 'Treino de sobrecarga progressiva',
+      'Gym': 'Academia', 'Progressive overload coach': 'Treino de sobrecarga progressiva', 'Logger': 'Registro', 'Sets · reps · progress': 'Séries · reps · progresso',
       'Enhancers': 'Suplementação', 'Supplements · stimulants · meds': 'Suplementos · estimulantes · remédios',
       'Food & Water': 'Comida e Água', 'Hydration target · daily macros': 'Meta de hidratação · macros do dia',
       'Fitness Band': 'Pulseira Fitness', 'Recovery · sleep · strain · trends': 'Recuperação · sono · esforço · tendências',
