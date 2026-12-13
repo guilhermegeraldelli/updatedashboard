@@ -1365,60 +1365,6 @@ img, video, canvas, svg { max-width: 100%; }
 .lt-body { color: var(--muted-strong, rgba(243,242,248,.74)); }
 .lt-body strong { color: var(--fg); font-weight:700; }
 @media (prefers-reduced-motion: reduce) { .lt-track, .lt-dot { animation: none; } }
-
-/* ===== workout session bar: start → live timer → finish ===== */
-.wk-bar { margin: 0 0 18px; }
-.wk-bar.on { position: sticky; top: 10px; z-index: 40; }
-/* overflow-x:hidden on html/body turns body into a scroll box and breaks sticky; clip hides overflow the same way without that */
-html, body { overflow-x: clip !important; }
-.wk-idle, .wk-live { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 18px;
-  border: 1px solid rgba(110,231,183,.22); background: rgba(110,231,183,.05); }
-.wk-live { background: rgba(6,14,10,.92); border-color: rgba(110,231,183,.45);
-  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: 0 18px 50px -14px rgba(0,0,0,.8), 0 0 30px rgba(110,231,183,.08); }
-.wk-idle > div, .wk-mid { flex: 1; min-width: 0; }
-.wk-eyebrow { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 10px; letter-spacing: .16em; text-transform: uppercase;
-  color: rgba(255,255,255,.5); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.wk-idle-t { font-family: 'Instrument Serif', Georgia, serif; font-size: 24px; line-height: 1.1; color: #fff; margin-top: 3px; }
-.wk-time { font-family: 'Instrument Serif', Georgia, serif; font-size: 34px; line-height: 1; color: #6EE7B7; font-variant-numeric: tabular-nums; margin-top: 3px; }
-.wk-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: #6EE7B7; box-shadow: 0 0 0 0 rgba(110,231,183,.6); animation: wkPulse 1.6s ease-out infinite; }
-@keyframes wkPulse { 0% { box-shadow: 0 0 0 0 rgba(110,231,183,.55); } 100% { box-shadow: 0 0 0 12px rgba(110,231,183,0); } }
-.wk-sets { flex: none; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: rgba(255,255,255,.55); }
-.wk-sets b { color: #fff; font-size: 15px; font-weight: 600; }
-.wk-start, .wk-finish { flex: none; border: 0; cursor: pointer; border-radius: 999px; padding: 12px 20px; font-family: Inter, system-ui, sans-serif;
-  font-weight: 700; font-size: 14px; white-space: nowrap; transition: transform .15s, box-shadow .2s, background .2s; }
-.wk-start { background: #6EE7B7; color: #04140d; box-shadow: 0 10px 28px -10px rgba(110,231,183,.6); }
-.wk-start:hover { transform: translateY(-1px); } .wk-start:active, .wk-finish:active { transform: scale(.97); }
-.wk-finish { background: rgba(241,207,122,.14); color: #f1cf7a; border: 1px solid rgba(241,207,122,.5); }
-.wk-finish:hover { background: rgba(241,207,122,.22); }
-.wk-done-veil { position: fixed; inset: 0; z-index: 200; display: flex; align-items: center; justify-content: center; padding: 24px;
-  background: rgba(0,0,0,.72); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); animation: wkFade .25s ease; }
-@keyframes wkFade { from { opacity: 0; } to { opacity: 1; } }
-.wk-done-card { width: 100%; max-width: 380px; text-align: center; padding: 28px 24px 22px; border-radius: 24px; background: #0a0f0c;
-  border: 1px solid rgba(110,231,183,.3); box-shadow: 0 24px 80px rgba(0,0,0,.6); }
-.wk-done-card h3 { margin: 8px 0 4px; font-family: 'Instrument Serif', Georgia, serif; font-weight: 400; font-size: 34px; color: #fff; }
-.wk-done-stats { display: flex; justify-content: center; gap: 22px; margin: 18px 0 22px; }
-.wk-done-stats div { display: flex; flex-direction: column; gap: 4px; }
-.wk-done-stats b { font-family: 'Instrument Serif', Georgia, serif; font-weight: 400; font-size: 28px; color: #6EE7B7; font-variant-numeric: tabular-nums; }
-.wk-done-stats span { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 9.5px; letter-spacing: .16em; text-transform: uppercase; color: rgba(255,255,255,.5); }
-.wk-done-card button { width: 100%; border: 0; border-radius: 14px; padding: 14px; background: #6EE7B7; color: #04140d; font-weight: 700; font-size: 15px; cursor: pointer; }
-@media (max-width: 560px) {
-  .wk-idle, .wk-live { padding: 12px 13px; gap: 10px; }
-  .wk-time { font-size: 28px; } .wk-idle-t { font-size: 20px; }
-  .wk-start, .wk-finish { padding: 11px 15px; font-size: 13px; }
-  .wk-sets { display: none; }
-}
-@media (prefers-reduced-motion: reduce) { .wk-dot { animation: none; } }
-
-/* ===== exercise name: tap to rename (applies everywhere the lift appears) ===== */
-.po-ex-title { display: flex; align-items: baseline; gap: 10px; margin: 14px 0 0; cursor: text; min-width: 0;
-  font-family: 'Instrument Serif', Georgia, serif; font-size: 26px; line-height: 1.15; color: var(--text-1, #fff); }
-.po-ex-title .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.po-ex-title .pen { flex: none; width: 15px; height: 15px; color: #6EE7B7; opacity: .4; transition: opacity .2s; }
-.po-ex-title:hover .pen { opacity: .9; }
-.po-ex-title .hint { flex: none; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 9.5px; letter-spacing: .14em; text-transform: uppercase; color: rgba(255,255,255,.4); }
-.po-ex-title-edit { font: inherit; color: inherit; width: 100%; min-width: 0; background: transparent; border: 0; border-bottom: 1px solid rgba(110,231,183,.55);
-  outline: none; padding: 0 0 2px; caret-color: #6EE7B7; }
-.po-ex-renamed { margin-top: 6px; font-size: 12px; color: #6EE7B7; min-height: 0; }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <link rel="stylesheet" href="skin.css?v=1">
@@ -1447,9 +1393,6 @@ html, body { overflow-x: clip !important; }
       </div>
     </div>
   </header>
-
-  <!-- Workout session: Start workout → live timer (sticky) → Finish workout -->
-  <div class="wk-bar" id="wkBar"></div>
 
   <!-- Live lift ticker — real PRs/progress from your logged sets (last 90 days) -->
   <div id="liftTicker" class="ltHost" style="display:none"></div>
@@ -1480,8 +1423,6 @@ html, body { overflow-x: clip !important; }
         </button>
       </div>
       <div class="po-no-ex" id="noExMsg" style="display:none">No exercises here yet. Tap <strong>+</strong> to add one.</div>
-      <div class="po-ex-title" id="exTitle" title="Tap to rename this exercise" style="display:none"></div>
-      <div class="po-ex-renamed" id="exRenamed"></div>
     </div>
 
     <!-- Log a set -->
@@ -2128,8 +2069,6 @@ html, body { overflow-x: clip !important; }
   }
 
   function renderAll() {
-    try { renderWorkoutBar(); } catch (e) {}
-    try { renderExTitle(); } catch (e) {}
     renderDayPill();
     renderFilters(); renderSelect(); renderForm(); renderLastSet();
     renderRepsRow();
@@ -2272,7 +2211,6 @@ html, body { overflow-x: clip !important; }
         +   '<span class="po-tw-past-day-date">' + fmtPastDate(dk) + '</span>'
         +   '<span class="po-tw-past-day-summary">'
         +     sum.totalSets + ' sets · ' + Math.round(sum.totalVol).toLocaleString() + ' ' + u
-        +     (wkDurationFor(dk) ? ' · ' + wkDurationFor(dk) : '')
         +     (isDone ? ' <span class="po-tw-past-day-done">DONE</span>' : '')
         +   '</span>'
         + '</div>'
@@ -2302,177 +2240,6 @@ html, body { overflow-x: clip !important; }
     body.style.flexDirection = 'column';
     toggle.setAttribute('aria-expanded', open ? 'false' : 'true');
   });
-
-  // ============================================================
-  // WORKOUT SESSION — Start workout starts a timer (it survives reloads and
-  // syncs across devices with the rest of the gym data), the bar sticks to the
-  // top while you train, and Finish workout saves the session (start, end,
-  // sets, volume) and marks the day done.
-  // ============================================================
-  const WK_ACTIVE_KEY = 'po_coach_active';
-  const WK_SESS_KEY = 'po_coach_sessions';
-  let wkTick = null;
-  function wkActive() { try { const v = JSON.parse(localStorage.getItem(WK_ACTIVE_KEY) || 'null'); return v && v.start ? v : null; } catch (e) { return null; } }
-  function wkSessions() { try { return JSON.parse(localStorage.getItem(WK_SESS_KEY) || '{}') || {}; } catch (e) { return {}; } }
-  const wkPad = n => String(n).padStart(2, '0');
-  function wkFmt(ms) {
-    const s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), sec = s % 60;
-    return h ? h + ':' + wkPad(m) + ':' + wkPad(sec) : m + ':' + wkPad(sec);
-  }
-  function wkMinutes(ms) { const m = Math.round(ms / 60000); return m >= 60 ? Math.floor(m / 60) + 'h ' + wkPad(m % 60) + 'm' : m + ' min'; }
-  function wkSetsSince(startIso) {
-    const t0 = new Date(startIso).getTime(); let sets = 0, vol = 0; const exs = new Set();
-    state.exercises.forEach(ex => (state.logs[ex.id] || []).forEach(l => {
-      if (new Date(l.date).getTime() >= t0 - 1000) { sets++; vol += (l.weight || 0) * (l.reps || 0); exs.add(ex.name); }
-    }));
-    return { sets, vol, lifts: exs.size };
-  }
-  function wkDurationFor(dk) {
-    const list = wkSessions()[dk];
-    if (!Array.isArray(list) || !list.length) return '';
-    const ms = list.reduce((a, s) => a + Math.max(0, new Date(s.end) - new Date(s.start)), 0);
-    return ms > 0 ? wkMinutes(ms) : '';
-  }
-  function renderWorkoutBar() {
-    const bar = $('wkBar'); if (!bar) return;
-    const a = wkActive();
-    if (!a) {
-      clearInterval(wkTick); wkTick = null;
-      bar.className = 'wk-bar';
-      const day = dayName(state.filterDay) || todaySplit().name || '';
-      bar.innerHTML = '<div class="wk-idle"><div><div class="wk-eyebrow">' + escape(tr('Ready when you are')) + '</div>'
-        + '<div class="wk-idle-t">' + escape(day) + '</div></div>'
-        + '<button class="wk-start" id="wkStart" type="button">▶ ' + escape(tr('Start workout')) + '</button></div>';
-      $('wkStart').onclick = wkStart;
-      return;
-    }
-    bar.className = 'wk-bar on';
-    bar.innerHTML = '<div class="wk-live"><span class="wk-dot" aria-hidden="true"></span>'
-      + '<div class="wk-mid"><div class="wk-eyebrow">' + escape(tr('Workout in progress')) + (a.day ? ' · ' + escape(a.day) : '') + '</div>'
-      + '<div class="wk-time" id="wkTime" aria-live="off">0:00</div></div>'
-      + '<div class="wk-sets" id="wkSets"></div>'
-      + '<button class="wk-finish" id="wkFinish" type="button">' + escape(tr('Finish workout')) + '</button></div>';
-    $('wkFinish').onclick = wkFinish;
-    wkPaint();
-    if (!wkTick) wkTick = setInterval(wkPaint, 1000);
-  }
-  function wkPaint() {
-    const a = wkActive();
-    if (!a) { renderWorkoutBar(); return; }
-    const t = $('wkTime'); if (!t) { renderWorkoutBar(); return; }
-    t.textContent = wkFmt(Date.now() - new Date(a.start).getTime());
-    const s = wkSetsSince(a.start);
-    const el = $('wkSets'); if (el) el.innerHTML = '<b>' + s.sets + '</b> ' + escape(tr(s.sets === 1 ? 'set' : 'sets'));
-  }
-  function wkStart() {
-    const day = dayName(state.filterDay) || todaySplit().name || '';
-    localStorage.setItem(WK_ACTIVE_KEY, JSON.stringify({ start: new Date().toISOString(), day }));
-    renderWorkoutBar();
-  }
-  function wkFinish() {
-    const a = wkActive(); if (!a) return;
-    const s = wkSetsSince(a.start);
-    if (!s.sets && !confirm(tr('No sets logged in this workout. Finish it anyway?'))) return;
-    const end = new Date();
-    const ms = end - new Date(a.start);
-    const dk = wtDateKey(new Date(a.start));
-    const all = wkSessions();
-    (all[dk] = Array.isArray(all[dk]) ? all[dk] : []).push({ start: a.start, end: end.toISOString(), day: a.day || '', sets: s.sets, volume: Math.round(s.vol) });
-    localStorage.setItem(WK_SESS_KEY, JSON.stringify(all));
-    if (s.sets) { doneDays = loadDoneDays(); doneDays[dk] = end.toISOString(); saveDoneDays(doneDays); }
-    localStorage.removeItem(WK_ACTIVE_KEY);
-    renderAll();
-    const veil = document.createElement('div');
-    veil.className = 'wk-done-veil';
-    veil.innerHTML = '<div class="wk-done-card"><div class="wk-eyebrow">' + escape(tr('Workout finished')) + (a.day ? ' · ' + escape(a.day) : '') + '</div>'
-      + '<h3>' + escape(tr('Nice work.')) + '</h3>'
-      + '<div class="wk-done-stats"><div><b>' + wkFmt(ms) + '</b><span>' + escape(tr('time')) + '</span></div>'
-      + '<div><b>' + s.sets + '</b><span>' + escape(tr('sets')) + '</span></div>'
-      + '<div><b>' + Math.round(s.vol).toLocaleString() + '</b><span>' + escape(unit()) + ' ' + escape(tr('lifted')) + '</span></div></div>'
-      + '<button type="button">' + escape(tr('Done')) + '</button></div>';
-    document.body.appendChild(veil);
-    veil.querySelector('button').onclick = () => veil.remove();
-  }
-  function tr(s) { return window.dashTr ? window.dashTr(s) : s; }
-
-  // ============================================================
-  // RENAME — tap the exercise name to rename it. Every exercise with the same
-  // name (the same lift on your other days) gets the new name, and so does the
-  // lift in the Logger (on this device and in the cloud). Sets and history are
-  // kept: they hang off the exercise id, never the name.
-  // ============================================================
-  function renderExTitle() {
-    const el = $('exTitle'); if (!el || el.classList.contains('editing')) return;
-    const ex = getCurrentEx();
-    if (!ex) { el.style.display = 'none'; return; }
-    el.style.display = '';
-    el.innerHTML = '<span class="nm">' + escape(ex.name) + '</span>'
-      + '<svg class="pen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3l4 4L8 20l-5 1 1-5z"/></svg>'
-      + '<span class="hint">' + escape(tr('tap to rename')) + '</span>';
-  }
-  function startExRename() {
-    const el = $('exTitle'); const ex = getCurrentEx();
-    if (!el || !ex || el.classList.contains('editing')) return;
-    const inp = document.createElement('input');
-    inp.className = 'po-ex-title-edit'; inp.value = ex.name; inp.maxLength = 60;
-    inp.setAttribute('aria-label', 'Exercise name'); inp.autocomplete = 'off'; inp.spellcheck = false;
-    el.classList.add('editing'); el.innerHTML = ''; el.appendChild(inp);
-    inp.focus(); inp.select();
-    let done = false;
-    const commit = keep => {
-      if (done) return; done = true;
-      const v = keep ? inp.value.trim() : '';
-      el.classList.remove('editing');
-      if (v && v !== ex.name) {
-        const old = ex.name;
-        const n = renameEverywhere(old, v);
-        $('exRenamed').textContent = tr('Renamed') + ' · ' + n + ' ' + tr(n === 1 ? 'day' : 'days') + ' + ' + tr('Logger');
-        setTimeout(() => { const r = $('exRenamed'); if (r) r.textContent = ''; }, 3500);
-      }
-      renderAll();
-    };
-    inp.onblur = () => commit(true);
-    inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); inp.blur(); } else if (e.key === 'Escape') { e.preventDefault(); commit(false); } };
-  }
-  $('exTitle').addEventListener('click', startExRename);
-
-  // returns how many gym exercises now carry the new name
-  function renameEverywhere(oldName, newName) {
-    const key = String(oldName).trim().toLowerCase();
-    let n = 0;
-    state.exercises.forEach(e => { if (String(e.name).trim().toLowerCase() === key) { e.name = newName; n++; } });
-    saveState();
-    renameInLogger(oldName, newName);
-    return n;
-  }
-  function renameLifts(d, key, newName) {
-    let changed = false;
-    if (d && Array.isArray(d.days)) d.days.forEach(day => (day.lifts || []).forEach(l => {
-      if (l && String(l.name).trim().toLowerCase() === key) { l.name = newName; l.libKey = null; changed = true; }
-    }));
-    return changed;
-  }
-  async function renameInLogger(oldName, newName) {
-    const key = String(oldName).trim().toLowerCase();
-    const LK = 'vitality.logger.v4';
-    try {
-      const d = JSON.parse(localStorage.getItem(LK) || 'null');
-      if (renameLifts(d, key, newName)) localStorage.setItem(LK, JSON.stringify(d));
-    } catch (e) {}
-    // the Logger syncs through the cloud row "logger": rename it there too,
-    // otherwise the Logger would pull the old name back on its next load
-    for (let i = 0; i < 20 && !pcSupa; i++) await new Promise(r => setTimeout(r, 500));
-    if (!pcSupa) return;
-    try {
-      const { data: row, error } = await pcSupa.from('app_state').select('data').eq('key', 'logger').maybeSingle();
-      if (error || !row || !row.data) return;
-      const data = row.data;
-      let d = data[LK]; if (typeof d === 'string') { try { d = JSON.parse(d); } catch (e) { return; } }
-      if (!renameLifts(d, key, newName)) return;
-      data[LK] = d;
-      await pcSupa.from('app_state').upsert({ key: 'logger', data, updated_at: new Date().toISOString() }, { onConflict: 'key' });
-    } catch (e) {}
-  }
 
   // ============================================================
   // EVENT WIRING
@@ -2627,9 +2394,7 @@ html, body { overflow-x: clip !important; }
     };
     if (editingExId) {
       const ex = state.exercises.find(e => e.id === editingExId);
-      const oldName = ex ? ex.name : null;
       if (ex) Object.assign(ex, data);
-      if (ex && oldName && oldName !== name) renameEverywhere(oldName, name);
     } else {
       const ex = Object.assign({ id: uid() }, data);
       state.exercises.push(ex);
@@ -3588,7 +3353,7 @@ html, body { overflow-x: clip !important; }
   // the wire. The actual JPEG lives in Supabase Storage. pcCollectState
   // strips any base64 dataUrl entries before push so the payload stays
   // tiny and we never blow iOS Safari's ~5MB localStorage quota.
-  const PC_SYNCED_KEYS = ['po_coach_v1', 'po_coach_workout_done', 'po_coach_weights', 'po_coach_photos', 'po_coach_active', 'po_coach_sessions'];
+  const PC_SYNCED_KEYS = ['po_coach_v1', 'po_coach_workout_done', 'po_coach_weights', 'po_coach_photos'];
 
   let pcSupa = null;
   let pcPushTimer = null;
