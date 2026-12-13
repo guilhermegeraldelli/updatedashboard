@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<script src="bg.js?v=4"></script>
+<script src="bg.js?v=5"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <link rel="manifest" href="manifest.webmanifest" />
@@ -3487,18 +3487,24 @@ img, video, canvas, svg { max-width: 100%; }
   // realtime echoes of our own pushes so we don't infinite-loop.
   let pcLastSyncedJson = null;
 
-  const _pcOrigSet = localStorage.setItem.bind(localStorage);
-  const _pcOrigRemove = localStorage.removeItem.bind(localStorage);
   // Wrap setItem/removeItem so a sync-side error can NEVER prevent the
   // underlying write from happening. The original call always runs;
-  // any error in the sync scheduling is swallowed.
-  localStorage.setItem = function(k, v) {
+  // any error in the sync scheduling is swallowed. Patched on
+  // Storage.prototype: "localStorage.setItem = fn" does not replace the
+  // method in browsers, it only stores an item called "setItem".
+  const _pcProtoSet = Storage.prototype.setItem, _pcProtoRemove = Storage.prototype.removeItem;
+  const _pcOrigSet = (k, v) => _pcProtoSet.call(localStorage, k, v);
+  const _pcOrigRemove = (k) => _pcProtoRemove.call(localStorage, k);
+  try { ['setItem', 'removeItem'].forEach(j => { if (localStorage.getItem(j) != null) _pcOrigRemove(j); }); } catch (e) {}
+  Storage.prototype.setItem = function(k, v) {
+    if (this !== window.localStorage) return _pcProtoSet.call(this, k, v);
     _pcOrigSet(k, v);
     try {
       if (!pcSuppressSync && PC_SYNCED_KEYS.indexOf(k) !== -1) pcSchedulePush();
     } catch (e) {}
   };
-  localStorage.removeItem = function(k) {
+  Storage.prototype.removeItem = function(k) {
+    if (this !== window.localStorage) return _pcProtoRemove.call(this, k);
     _pcOrigRemove(k);
     try {
       if (!pcSuppressSync && PC_SYNCED_KEYS.indexOf(k) !== -1) pcSchedulePush();

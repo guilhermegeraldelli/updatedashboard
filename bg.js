@@ -65,11 +65,24 @@
     document.body.insertBefore(cv, document.body.firstChild);
     document.body.insertBefore(atmos, cv);
     var ctx = cv.getContext('2d'), W, H, parts, oldH, dpr = Math.min(window.devicePixelRatio || 1, 2);
-    function mk() { return { x: Math.random() * W, y: Math.random() * H, r: Math.random() * 1.4 + 0.4, s: Math.random() * 0.3 + 0.06, d: Math.random() * 0.3 - 0.15, o: Math.random() * 0.4 + 0.1 }; }
+    // Each particle is drawn ONCE into a tiny sprite; frames just copy sprites
+    // (far cheaper than building an arc + fill style per particle per frame).
+    function sprite(r, o) {
+      var c = document.createElement('canvas'), d = Math.ceil((r + 1) * 2 * dpr);
+      c.width = c.height = d;
+      var g = c.getContext('2d');
+      g.fillStyle = 'rgba(' + RGB + ',' + o + ')';
+      g.beginPath(); g.arc(d / 2, d / 2, r * dpr, 0, 6.283); g.fill();
+      return c;
+    }
+    function mk() {
+      var r = Math.random() * 1.4 + 0.4, o = Math.random() * 0.4 + 0.1;
+      return { x: Math.random() * W, y: Math.random() * H, r: r, s: Math.random() * 0.3 + 0.06, d: Math.random() * 0.3 - 0.15, img: sprite(r, o), half: r + 1 };
+    }
     function size() {
       W = innerWidth; H = innerHeight;
       cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + 'px'; cv.style.height = H + 'px';
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
       // Phones fire resize whenever the address bar slides in or out while you
       // scroll: keep the particles (just stretch them to the new height) so they
       // keep drifting instead of being re-scattered every time.
@@ -77,22 +90,36 @@
       if (!parts || parts.length !== n) parts = Array.from({ length: n }, mk);
       else if (oldH && oldH !== H) parts.forEach(function (p) { p.y = p.y * H / oldH; });
       oldH = H;
+      draw();
     }
-    function frame() {
-      if (!document.hidden) {
-        ctx.clearRect(0, 0, W, H);
-        for (var i = 0; i < parts.length; i++) {
-          var p = parts[i];
-          p.y -= p.s; p.x += p.d;
-          if (p.y < -2) { p.y = H + 2; p.x = Math.random() * W; }
-          if (p.x < -2) p.x = W; if (p.x > W + 2) p.x = 0;
-          ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.283);
-          ctx.fillStyle = 'rgba(' + RGB + ',' + p.o + ')'; ctx.fill();
-        }
+    function draw() {
+      ctx.clearRect(0, 0, cv.width, cv.height);
+      for (var i = 0; i < parts.length; i++) {
+        var p = parts[i];
+        ctx.drawImage(p.img, (p.x - p.half) * dpr, (p.y - p.half) * dpr);
       }
-      requestAnimationFrame(frame);
     }
-    size(); addEventListener('resize', size); frame();
+    // ~30 fps is plenty for a slow drift; movement follows real time, so the
+    // speed is unchanged.
+    var last = 0, STEP = 1000 / 30;
+    function frame(t) {
+      requestAnimationFrame(frame);
+      if (document.hidden || t - last < STEP - 1) return;
+      var k = last ? Math.min((t - last) / 16.667, 4) : 1;
+      last = t;
+      for (var i = 0; i < parts.length; i++) {
+        var p = parts[i];
+        p.y -= p.s * k; p.x += p.d * k;
+        if (p.y < -2) { p.y = H + 2; p.x = Math.random() * W; }
+        if (p.x < -2) p.x = W; if (p.x > W + 2) p.x = 0;
+      }
+      draw();
+    }
+    size(); addEventListener('resize', size);
+    // Show the particles right away, but only start moving them once the page
+    // has loaded, so the animation never competes with the page getting ready.
+    function go() { setTimeout(function () { requestAnimationFrame(frame); }, 250); }
+    if (document.readyState === 'complete') go(); else addEventListener('load', go, { once: true });
   }
   if (document.body) mount(); else document.addEventListener('DOMContentLoaded', mount);
 })();
