@@ -1,7 +1,8 @@
 // GET /api/whoop/callback — WHOOP redirects here with ?code & ?state.
 // Verifies state, exchanges the code for tokens (server-side, with the secret),
-// stores the refresh token in an httpOnly cookie, and returns to the dashboard.
+// stores the tokens server-side (encrypted, see _store.js), and returns to the dashboard.
 const L = require('./_lib');
+const S = require('./_store');
 
 module.exports = async (req, res) => {
   const origin = L.getOrigin(req);
@@ -28,10 +29,11 @@ module.exports = async (req, res) => {
       client_secret: secret,
       redirect_uri: L.redirectUri(req),
     });
-    const out = [L.clearCookie('whoop_state', secure)];
-    if (tok.refresh_token) out.push(L.cookie('whoop_refresh', tok.refresh_token, { maxAge: 60 * 60 * 24 * 365, secure }));
-    res.setHeader('Set-Cookie', out);
-    return back(tok.refresh_token ? 'connected' : 'error');
+    if (!tok.refresh_token) return back('error');
+    // keep the connection on the server (shared by every device), not in a cookie
+    await S.write({ refresh: tok.refresh_token, access: tok.access_token, exp: Date.now() + (tok.expires_in || 3600) * 1000, last: null });
+    res.setHeader('Set-Cookie', [L.clearCookie('whoop_state', secure), L.clearCookie('whoop_refresh', secure)]);
+    return back('connected');
   } catch (e) {
     return back('error');
   }

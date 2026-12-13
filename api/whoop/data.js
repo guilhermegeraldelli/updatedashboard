@@ -1,9 +1,11 @@
-// GET /api/whoop/data — refreshes the access token (rotating the stored refresh
-// token), fetches recent recovery / sleep / cycle, and returns a vitals payload:
+// GET /api/whoop/data — gets an access token from the server-side connection
+// (_store.js; refreshed only when expired), fetches recent recovery / sleep /
+// cycle, and returns a vitals payload:
 //   • latest scalars (recovery, hrv, rhr, sleepPerf, sleepHours, strain) — used by the hub
 //   • short history arrays (recoveryTrend, sleepDebt7d, strainWeeklyAvg) — used by whoop.html
 // Same-origin, so the browser hits it with no CORS.
 const L = require('./_lib');
+const S = require('./_store');
 
 function pick(obj, paths) {
   for (const p of paths) {
@@ -35,31 +37,69 @@ function asleepHours(slp) {
   return ms != null ? Math.round((ms / 3600000) * 100) / 100 : null;
 }
 
+// Get a working access token, refreshing only when it has expired. Only ONE
+// request refreshes at a time (a short lock in the row); the others wait and
+// then use the new token, since WHOOP kills the old refresh token on use.
+// -> { access, conn } | { gone: true } (no connection / WHOOP refused it)
+//    | { temp: true, last } (temporary trouble: keep the connection)
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+async function accessToken(id, secret) {
+  let last = null;
+  for (let attempt = 0; attempt < 25; attempt++) {
+    const { conn, updated_at } = await S.read();
+    if (!conn || !conn.refresh) return { gone: true };
+    last = conn.last;
+    if (conn.access && conn.exp > Date.now() + 60000) return { access: conn.access, conn };
+    if (conn.lock && Date.now() - conn.lock < 15000) { await sleep(300); continue; }   // someone else is refreshing
+    const mine = Object.assign({}, conn, { lock: Date.now() });
+    if (!(await S.write(mine, updated_at))) { await sleep(100); continue; }          // lost the claim: look again
+    let tok;
+    try {
+      tok = await L.tokenRequest({ grant_type: 'refresh_token', refresh_token: conn.refresh, client_id: id, client_secret: secret, scope: 'offline' });
+    } catch (e) {
+      if (e.status === 400 || e.status === 401) { await S.write(null); return { gone: true }; }
+      await S.write(Object.assign({}, conn, { lock: 0 }));                          // release, keep the connection
+      return { temp: true, last };
+    }
+    const next = { refresh: tok.refresh_token || conn.refresh, access: tok.access_token, exp: Date.now() + (tok.expires_in || 3600) * 1000, last: conn.last, lock: 0 };
+    await S.write(next);                                                              // we hold the lock
+    return { access: next.access, conn: next };
+  }
+  return { temp: true, last };
+}
+
 module.exports = async (req, res) => {
   res.setHeader('content-type', 'application/json');
+  res.setHeader('cache-control', 'no-store');
   const cookies = L.parseCookies(req);
   const secure = L.isHttps(req);
-  const refresh = cookies.whoop_refresh;
-  if (!refresh) { res.statusCode = 200; res.end(JSON.stringify({ connected: false })); return; }
 
   let id, secret;
   try { ({ id, secret } = L.creds()); }
   catch (e) { res.statusCode = 200; res.end(JSON.stringify({ connected: false, error: 'not_configured' })); return; }
 
-  let tok;
-  try {
-    tok = await L.tokenRequest({ grant_type: 'refresh_token', refresh_token: refresh, client_id: id, client_secret: secret, scope: 'offline' });
-  } catch (e) {
+  // One-time move: a browser still holding the old cookie hands its token to the server.
+  if (cookies.whoop_refresh) {
+    try {
+      const { conn } = await S.read();
+      if (!conn) await S.write({ refresh: cookies.whoop_refresh, access: null, exp: 0, last: null });
+      res.setHeader('Set-Cookie', L.clearCookie('whoop_refresh', secure));
+    } catch (e) {}
+  }
+
+  let t;
+  try { t = await accessToken(id, secret); }
+  catch (e) { t = { temp: true }; }
+  if (t.gone) {
+    res.statusCode = 200; res.end(JSON.stringify({ connected: false, error: 'expired' })); return;
+  }
+  if (t.temp) {
+    // WHOOP or the network hiccuped: stay connected and show the last good numbers.
     res.statusCode = 200;
-    res.setHeader('Set-Cookie', L.clearCookie('whoop_refresh', secure));
-    res.end(JSON.stringify({ connected: false, error: 'expired' }));
+    res.end(JSON.stringify(t.last ? Object.assign({}, t.last, { stale: true }) : { connected: true, source: 'whoop', stale: true, ts: Date.now() }));
     return;
   }
-  // WHOOP rotates refresh tokens — persist the new one.
-  if (tok.refresh_token && tok.refresh_token !== refresh) {
-    res.setHeader('Set-Cookie', L.cookie('whoop_refresh', tok.refresh_token, { maxAge: 60 * 60 * 24 * 365, secure }));
-  }
-  const at = tok.access_token;
+  const at = t.access;
 
   const [recs, slps, cycs] = await Promise.all([
     list('/v2/recovery?limit=14', at),
@@ -86,8 +126,7 @@ module.exports = async (req, res) => {
   const strains = cycs.map(c => pick(c, ['score.strain', 'strain'])).filter(v => v != null);
   const strainWeeklyAvg = strains.length ? Math.round((strains.reduce((a, b) => a + b, 0) / strains.length) * 10) / 10 : null;
 
-  res.statusCode = 200;
-  res.end(JSON.stringify({
+  const payload = {
     connected: true, source: 'whoop', ts: Date.now(),
     recovery: recovery != null ? Math.round(recovery) : null,
     hrv: hrv != null ? Math.round(hrv) : null,
@@ -99,5 +138,15 @@ module.exports = async (req, res) => {
     recoveryTrend,
     sleepDebt7d,
     strainWeeklyAvg,
-  }));
+  };
+  // If WHOOP returned nothing at all (e.g. a brief outage), serve the last good numbers.
+  const empty = !recs.length && !slps.length && !cycs.length;
+  if (empty && t.conn && t.conn.last) {
+    res.statusCode = 200; res.end(JSON.stringify(Object.assign({}, t.conn.last, { stale: true }))); return;
+  }
+  if (!empty) {
+    try { const cur = await S.read(); if (cur.conn) await S.write(Object.assign({}, cur.conn, { last: payload }), cur.updated_at); } catch (e) {}
+  }
+  res.statusCode = 200;
+  res.end(JSON.stringify(payload));
 };
