@@ -241,9 +241,12 @@ window.PatronDB = (function () {
           // first run of this version: if we had nothing unsynced, trust the cloud;
           // if we did, those edits count as ours
           // (keys this device never had are not "deleted here": they stay out of base)
-          const dirty = _hash(local) !== _lastSyncedHash;
+          // A device that has NEVER synced (new phone, cleared browser) only holds the
+          // defaults its pages just saved: the cloud wins, like a first sync should.
+          const dirty = _lastSyncedHash != null && _hash(local) !== _lastSyncedHash;
           base = {};
-          if (!dirty) base = local;                           // nothing unsynced: every difference is the cloud's
+          if (!snap) base = {};                               // no cloud copy yet: this device seeds it
+          else if (!dirty) base = local;                      // nothing unsynced: every difference is the cloud's
           else if (snap) { for (const k in snap.blob) if (local[k] === snap.blob[k]) base[k] = snap.blob[k]; }
         }
         const cloud = snap ? snap.blob : {};
