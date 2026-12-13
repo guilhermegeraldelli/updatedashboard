@@ -112,11 +112,11 @@
     } catch(e){}
   });
 
-  // Nova: 🔑 API key button next to EN | PT, on every Nova tab. The key is kept
-  // in this browser (localStorage 'nova_openrouter_key'); mentor.html reads it.
+  // Nova: 🔑 API key button next to EN | PT, on every Nova tab. The key is saved
+  // on the server (encrypted, api/nova-key.js), so PC and phone share it: save it
+  // on one and the other uses it too. The browser never gets the key back.
   if (key === 'nova') (function(){
-    var LS = 'nova_openrouter_key';
-    var get = function(){ try { return localStorage.getItem(LS) || ''; } catch(e){ return ''; } };
+    var API = '/api/nova-key', OLD_LS = 'nova_openrouter_key';
     var ctr = document.querySelector('.ph-controls');
     var btn = document.createElement('button');
     btn.type = 'button'; btn.className = 'gp-key'; btn.setAttribute('aria-label', 'API key');
@@ -126,31 +126,49 @@
       + '<div class="gp-keyrow"><button type="button" data-k="save">Save</button><button type="button" class="ghost" data-k="clear">Clear</button></div>'
       + '<div class="gp-keyhint"></div>';
     var inp = pop.querySelector('input'), hint = pop.querySelector('.gp-keyhint');
-    var BASE = 'Your OpenRouter key is stored only in this browser and sent straight to OpenRouter. Get one at <a href="https://openrouter.ai/keys" target="_blank" rel="noopener">openrouter.ai/keys</a>.';
+    var BASE = 'Saved securely and shared with all your devices (PC and phone). Get one at <a href="https://openrouter.ai/keys" target="_blank" rel="noopener">openrouter.ai/keys</a>.';
+    var st = { saved: false, last4: '' };
     function paint(){
-      var has = !!get();
-      btn.textContent = has ? '🔑 KEY ✓' : '🔑 API KEY';
-      btn.classList.toggle('saved', has);
-      inp.placeholder = has ? '•••• key saved ••••' : 'paste your OpenRouter key (sk-or-v1-…)';
+      btn.textContent = st.saved ? '🔑 KEY ✓' : '🔑 API KEY';
+      btn.classList.toggle('saved', st.saved);
+      inp.placeholder = st.saved ? '•••• key saved (…' + st.last4 + ') ••••' : 'paste your OpenRouter key (sk-or-v1-…)';
     }
-    btn.addEventListener('click', function(e){ e.stopPropagation(); hint.innerHTML = BASE; pop.classList.toggle('open'); if (pop.classList.contains('open')) inp.focus(); });
+    function call(method, body){
+      return fetch(API, { method: method, cache: 'no-store', headers: { 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined })
+        .then(function(r){ return r.json().then(function(j){ if (!r.ok) throw new Error(j.error || r.status); return j; }); });
+    }
+    function refresh(){ return call('GET').then(function(j){ st = j; paint(); }).catch(function(){}); }
+    function save(v){
+      hint.textContent = 'Saving…';
+      return call('POST', { key: v }).then(function(j){
+        st = j; paint(); inp.value = ''; hint.innerHTML = '✓ Key saved for all your devices.';
+        setTimeout(function(){ pop.classList.remove('open'); }, 1200);
+      }).catch(function(e){ hint.textContent = '✗ ' + e.message; });
+    }
+    btn.addEventListener('click', function(e){
+      e.stopPropagation(); hint.innerHTML = BASE; pop.classList.toggle('open');
+      if (pop.classList.contains('open')) { inp.focus(); refresh(); }
+    });
     pop.addEventListener('click', function(e){
       e.stopPropagation();
       var k = e.target.getAttribute && e.target.getAttribute('data-k');
-      if (k === 'save'){
-        var v = inp.value.trim(); if (!v) return;
-        try { localStorage.setItem(LS, v); } catch(e){}
-        inp.value = ''; hint.innerHTML = '✓ Key saved in this browser.'; paint();
-        setTimeout(function(){ pop.classList.remove('open'); }, 1100);
-      } else if (k === 'clear'){
-        try { localStorage.removeItem(LS); } catch(e){}
-        inp.value = ''; hint.innerHTML = 'Key removed.'; paint();
+      if (k === 'save'){ var v = inp.value.trim(); if (v) save(v); }
+      else if (k === 'clear'){
+        hint.textContent = 'Removing…';
+        call('DELETE').then(function(j){ st = j; paint(); inp.value = ''; hint.textContent = 'Key removed from all devices.'; })
+          .catch(function(e){ hint.textContent = '✗ ' + e.message; });
       }
     });
     inp.addEventListener('keydown', function(e){ if (e.key === 'Enter') pop.querySelector('[data-k=save]').click(); });
     document.addEventListener('click', function(){ pop.classList.remove('open'); });
+    // keep the button current when you come back to this tab (e.g. changed on the PC)
+    document.addEventListener('visibilitychange', function(){ if (!document.hidden) refresh(); });
     paint();
     ctr.appendChild(btn); ctr.appendChild(pop);
+    // a key saved by the earlier, browser-only version moves to the server once
+    var old = ''; try { old = localStorage.getItem(OLD_LS) || ''; } catch(e){}
+    if (old) call('POST', { key: old }).then(function(j){ st = j; paint(); try { localStorage.removeItem(OLD_LS); } catch(e){} }).catch(refresh);
+    else refresh();
   })();
 
   var current = null;

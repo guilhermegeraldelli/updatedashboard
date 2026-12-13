@@ -134,18 +134,6 @@ body {
 .composer button { width: 52px; border: 0; border-radius: 12px; cursor: pointer; color: #04140d; background: var(--accent); font-size: 18px; transition: transform .15s, background .2s; }
 .composer button:hover { background: var(--accent-2); }
 .composer button:active { transform: scale(0.94); }
-/* API key bar */
-.keytoggle { align-self: flex-start; font-size: 12px; color: rgba(233,236,245,0.7); background: transparent; border: 1px solid rgba(255,255,255,0.1); padding: 6px 12px; border-radius: 999px; cursor: pointer; transition: .2s; }
-.keytoggle:hover, .keytoggle.on { border-color: var(--accent); color: #fff; }
-.keybar { display: none; flex-direction: column; gap: 8px; }
-.keybar.open { display: flex; }
-.keyrow { display: flex; gap: 8px; }
-.keyrow input { flex: 1; min-width: 0; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.1); color: #e9ecf5; border-radius: 10px; padding: 11px 13px; font-size: 13px; outline: none; }
-.keyrow input:focus { border-color: var(--accent); }
-.keyrow button { border: 0; border-radius: 10px; padding: 0 16px; cursor: pointer; color: #04140d; background: var(--accent); font-weight: 600; font-size: 13px; }
-.keyrow button.ghost { background: rgba(255,255,255,0.06); color: #e9ecf5; }
-.keyhint { font-size: 12px; color: rgba(233,236,245,0.6); line-height: 1.5; }
-.keyhint a { color: var(--accent); }
 .starters { display: flex; flex-wrap: wrap; gap: 8px; }
 .starter { font-size: 13px; color: rgba(233,236,245,0.8); background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1); padding: 8px 14px; border-radius: 999px; cursor: pointer; transition: .2s; }
 .starter:hover { border-color: var(--accent); color: #fff; }
@@ -208,15 +196,6 @@ body {
         <input id="chatInput" placeholder="ask Nova anything…" autocomplete="off" />
         <button id="chatSend" aria-label="Send">→</button>
       </div>
-      <button class="keytoggle" id="keyToggle" type="button">🔑 API key</button>
-      <div class="keybar" id="keyBar">
-        <div class="keyrow">
-          <input id="keyInput" type="password" placeholder="paste your OpenRouter API key (sk-or-v1-…)" autocomplete="off" />
-          <button id="keySave" type="button">Save</button>
-          <button id="keyClear" class="ghost" type="button">Clear</button>
-        </div>
-        <div class="keyhint" id="keyHint">Stored only in this browser and sent straight to OpenRouter. Get one at <a href="https://openrouter.ai/keys" target="_blank" rel="noopener">openrouter.ai/keys</a>.</div>
-      </div>
     </section>
   </div>
 
@@ -233,33 +212,7 @@ body {
   function scrollFeed() { feed.scrollTop = feed.scrollHeight; }
   function setStatus(s) { statusText.textContent = s; }
 
-  /* ---- API key: saved in this browser; if set, Nova calls OpenRouter directly,
-         otherwise she uses the server key behind /api/mentor ---- */
-  const KEY_LS = 'nova_openrouter_key';
-  function savedKey() { try { return localStorage.getItem(KEY_LS) || ''; } catch (e) { return ''; } }
-  (function setupKeyBar() {
-    const bar = document.getElementById('keyBar'), tog = document.getElementById('keyToggle');
-    const inp = document.getElementById('keyInput'), hint = document.getElementById('keyHint');
-    const baseHint = hint.innerHTML;
-    function paint() {
-      const has = !!savedKey();
-      tog.textContent = has ? '🔑 API key saved' : '🔑 API key';
-      tog.classList.toggle('on', has);
-      inp.placeholder = has ? '•••• key saved ••••' : 'paste your OpenRouter API key (sk-or-v1-…)';
-    }
-    tog.addEventListener('click', () => bar.classList.toggle('open'));
-    document.getElementById('keySave').addEventListener('click', () => {
-      const k = inp.value.trim(); if (!k) return;
-      try { localStorage.setItem(KEY_LS, k); } catch (e) {}
-      inp.value = ''; hint.innerHTML = '✓ Key saved in this browser. Ask away.'; paint();
-      setTimeout(() => { bar.classList.remove('open'); hint.innerHTML = baseHint; }, 1400);
-    });
-    document.getElementById('keyClear').addEventListener('click', () => {
-      try { localStorage.removeItem(KEY_LS); } catch (e) {}
-      inp.value = ''; hint.innerHTML = 'Key removed.'; paint();
-    });
-    paint();
-  })();
+  const KEY_LS = 'nova_openrouter_key';   // old browser-only key: never sent as data
 
   /* ---- read everything the dashboard has saved (each app stores its own
          keys in localStorage) so Nova can mentor across the whole picture ---- */
@@ -295,29 +248,13 @@ body {
           "Current dashboard data as JSON:\n" + JSON.stringify(data),
         messages: [{ role: 'user', content: userText }],
     };
-    const key = savedKey();
-    if (key) {
-      const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-        method: 'POST',
-        headers: { 'authorization': 'Bearer ' + key, 'content-type': 'application/json' },
-        body: JSON.stringify({
-          model: 'anthropic/claude-opus-4.8',
-          max_tokens: req.max_tokens,
-          messages: [{ role: 'system', content: req.system }].concat(req.messages),
-        }),
-      });
-      const j = await res.json();
-      const t = j && j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content;
-      if (!t) return "Hmm, I couldn't reach my brain — OpenRouter said: " + ((j && j.error && j.error.message) || res.status) + ". Check your API key (🔑 at the top).";
-      return t;
-    }
     const res = await fetch('/api/mentor', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(req),
     });
     const json = await res.json();
-    if (json.error || !json.content) return "Hmm, I couldn't reach my brain just now — tap 🔑 API KEY at the top and paste your OpenRouter key.";
+    if (json.error || !json.content) return "Hmm, I couldn't reach my brain just now" + (json.error ? " (" + json.error + ")" : "") + " — tap 🔑 API KEY at the top of the Nova page and check your OpenRouter key.";
     return json.content[0].text;
   }
 
@@ -404,7 +341,7 @@ body {
     // wait for the real answer from the mentor, then swap the loader for it
     let replyText;
     try { replyText = await askNova(text); }
-    catch (e) { replyText = "Hmm, I couldn't reach my brain just now — tap 🔑 API KEY at the top and paste your OpenRouter key."; }
+    catch (e) { replyText = "Hmm, I couldn't reach my brain just now — tap 🔑 API KEY at the top of the Nova page and paste your OpenRouter key."; }
 
     loader.stop();
     loader.el.innerHTML = '<div class="bubble"><span class="tagchip">Nova</span>' + revealMarkup(highlightReply(replyText)) + '</div>';

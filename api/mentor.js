@@ -11,6 +11,10 @@
 // .env file for `vercel dev`):
 //   OPENROUTER_API_KEY = sk-or-v1-...
 //   OPENROUTER_MODEL   = anthropic/claude-opus-4.8   (optional override)
+//   NOVA_KEY_SECRET    = random string (encrypts the key saved from the Nova page)
+// A key saved with the Nova page's 🔑 button (see _novakey.js) takes priority.
+
+const store = require('./_novakey');
 
 // 'claude-opus-4-8' -> 'anthropic/claude-opus-4.8'
 function toOpenRouterModel(m) {
@@ -31,8 +35,9 @@ module.exports = async (req, res) => {
   res.setHeader('content-type', 'application/json');
   if (req.method !== 'POST') { res.statusCode = 405; res.end(JSON.stringify({ error: 'POST only' })); return; }
 
-  const key = (process.env.OPENROUTER_API_KEY || '').trim();
-  if (!key) { res.statusCode = 500; res.end(JSON.stringify({ error: 'OPENROUTER_API_KEY is not set' })); return; }
+  // The key saved from the Nova page (synced across devices) wins; else the env key.
+  const key = (await store.getSavedKey()) || (process.env.OPENROUTER_API_KEY || '').trim();
+  if (!key) { res.statusCode = 500; res.end(JSON.stringify({ error: 'No OpenRouter key: tap 🔑 API KEY on the Nova page' })); return; }
 
   // Vercel auto-parses JSON bodies; fall back to manual parse just in case.
   let body = req.body;
