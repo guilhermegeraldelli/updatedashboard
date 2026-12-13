@@ -3340,8 +3340,9 @@ img, video, canvas, svg { max-width: 100%; }
   // ============================================================
   // Supabase keys come from localStorage (pasted in Settings) or, if blank, from
   // PatronDB which loads them from /api/config (Vercel env vars). No keys in code.
-  const SUPABASE_URL = ((localStorage.getItem('po_supabase_url') || '').trim()) || ((window.PatronDB && PatronDB.cfgUrl && PatronDB.cfgUrl()) || '');
-  const SUPABASE_KEY = ((localStorage.getItem('po_supabase_key') || '').trim()) || ((window.PatronDB && PatronDB.cfgKey && PatronDB.cfgKey()) || '');
+  // (let, not const: if both are blank, pcInitCloudSync fills them from /api/config)
+  let SUPABASE_URL = ((localStorage.getItem('po_supabase_url') || '').trim()) || ((window.PatronDB && PatronDB.cfgUrl && PatronDB.cfgUrl()) || '');
+  let SUPABASE_KEY = ((localStorage.getItem('po_supabase_key') || '').trim()) || ((window.PatronDB && PatronDB.cfgKey && PatronDB.cfgKey()) || '');
   const APP_KEY = 'po-coach';
   // Note: po_coach_photos IS synced, but only URL-pointer entries ride
   // the wire. The actual JPEG lives in Supabase Storage. pcCollectState
@@ -3514,20 +3515,33 @@ img, video, canvas, svg { max-width: 100%; }
   // Initial sync: connect Supabase, pull current state, subscribe to
   // realtime updates so other devices' changes appear instantly.
   (async function pcInitCloudSync() {
+    // No keys pasted in Settings? Use this deploy's own Supabase project (Vercel env vars).
+    if ((!SUPABASE_URL || !SUPABASE_KEY) && location.protocol.indexOf('http') === 0) {
+      try {
+        const cfg = await (await fetch('/api/config', { cache: 'no-store' })).json();
+        if (cfg && cfg.url && cfg.key) { SUPABASE_URL = cfg.url.trim(); SUPABASE_KEY = cfg.key.trim(); }
+      } catch (_) {}
+    }
     if (!window.supabase || !SUPABASE_URL || !SUPABASE_KEY) return;
     // Skip if the placeholder values are still in place (local-only mode)
     if (SUPABASE_URL.indexOf('PASTE-') === 0 || SUPABASE_KEY.indexOf('PASTE-') === 0) return;
-    pcSupa = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    // Pull FIRST, and only then let pushes through (pcSupa stays null until the pull
+    // is done) — so a fresh device can never push its empty state over the cloud copy.
+    const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    let pulled = false, remote = null;
     try {
-      const { data, error } = await pcSupa
+      const { data, error } = await client
         .from('app_state').select('data').eq('key', APP_KEY).maybeSingle();
-      if (!error && data && data.data && Object.keys(data.data).length > 0) {
-        pcLastSyncedJson = JSON.stringify(data.data);
-        pcMaybeApplyRemote(data.data);
-      } else if (Object.keys(pcCollectState()).length > 0) {
-        pcSchedulePush();
-      }
+      if (!error) { pulled = true; remote = data && data.data; }
     } catch (_) {}
+    if (!pulled) return;   // couldn't reach the cloud: stay local-only rather than risk overwriting it
+    pcSupa = client;
+    if (remote && Object.keys(remote).length > 0) {
+      pcLastSyncedJson = JSON.stringify(remote);
+      pcMaybeApplyRemote(remote);
+    } else if (Object.keys(pcCollectState()).length > 0) {
+      pcSchedulePush();
+    }
     pcSupa.channel('app_state_' + APP_KEY)
       .on('postgres_changes', {
         event: '*',
