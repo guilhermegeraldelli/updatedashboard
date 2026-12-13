@@ -337,6 +337,18 @@ body{ background:#000 !important; font-family:'Inter',-apple-system,sans-serif; 
 .tileSub { font-size: 13px; color: var(--muted-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tileArrow { flex:none; font-size: 18px; font-weight: 600; color: var(--accent); transition: transform .2s ease; }
 .bento .card:hover .tileArrow { transform: translateX(4px); }
+.tileMain { position:absolute; inset:0; z-index:0; border-radius:inherit; }
+.tileMain:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.bento .card > :not(.tileMain) { position:relative; pointer-events:none; }
+.bento .card > .tileIcon { position:absolute; }
+.tileSubGroup { display:block; margin-bottom:10px; }
+.tileLinks { display:flex; flex-wrap:wrap; gap:6px; min-width:0; pointer-events:auto; }
+.tileLink { pointer-events:auto; position:relative; z-index:1; font-family: var(--font-mono); font-size:10.5px; letter-spacing:.06em; text-decoration:none;
+  color:#fff; padding:5px 10px; border-radius:999px; border:1px solid color-mix(in srgb, var(--accent) 40%, transparent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent); white-space:nowrap; transition: background .2s, border-color .2s; }
+.tileLink:hover { background: color-mix(in srgb, var(--accent) 24%, transparent); border-color: var(--accent); }
+.tileGroup .tileTitle { font-size: 34px; }
+@media (max-width: 520px) { .tileGroup .tileTitle { font-size: 28px; } .tileLink { font-size: 10px; padding: 4px 9px; } }
 @media (max-width: 900px) { .bento { grid-template-columns: repeat(2, minmax(0,1fr)); } .vitals { grid-column: 1 / -1; grid-row: auto; } }
 @media (max-width: 520px) {
   .bento { grid-auto-rows: minmax(140px, auto); gap: 10px; }
@@ -360,21 +372,20 @@ body{ background:#000 !important; font-family:'Inter',-apple-system,sans-serif; 
 /* ============================================================
  * Apps in the suite — one bento card each.
  * ============================================================ */
+/* Apps grouped by theme: one panel per theme, with a quick link to each page in it.
+   The panel itself opens the first page; the chips open the others. */
 const APPS = [
-  { file: 'peak.html',        name: 'Peak Tracker', tag: 'Daily readiness · energy curve',        icon: '🔆', wide: true },
-  { file: 'peak-standalone.html', name: 'Peak · Standalone', tag: 'Self-contained · share / download', icon: '📦' },
-  { file: 'finance.html',     name: 'Finance',     tag: 'Net worth · subs · orders · wishlist', icon: '💰' },
-  { file: 'gym.html',         name: 'Gym',         tag: 'Progressive overload coach',           icon: '🏋️' },
-  { file: 'logger.html',      name: 'Logger',      tag: 'Sets · reps · progress',                icon: '📋' },
-  { file: 'enhancers.html',   name: 'Enhancers',   tag: 'Supplements · stimulants · meds',       icon: '💊' },
-  { file: 'food.html',        name: 'Food & Water', tag: 'Hydration target · daily macros',       icon: '🥤' },
-  { file: 'fitband.html',     name: 'Fitness Band', tag: 'Recovery · sleep · strain · trends',     icon: '🔋' },
-  { file: 'mentor.html',      name: 'Mentor',      tag: 'Nova · live chat + cozy thinking',       icon: '🌟' },
-  { file: 'ai-avatar-2.html', name: 'AI Mentor',   tag: 'Nova · 3D avatar + animation kit',      icon: '🪐' },
-  { file: 'nova-studio.html', name: 'Nova Studio', tag: 'Glass avatar · chat box lab · cozy loader', icon: '💠' },
-  { file: 'creator.html',     name: 'Creator',     tag: 'Schedule · accounts · analytics',       icon: '🎬' },
-  { file: 'goals.html',       name: 'Goals',       tag: 'Goals & streaks',                       icon: '🎯' },
-  { file: 'progress.html',    name: 'Progress',    tag: 'Photos & measurements',                 icon: '📈', wide: true },
+  { file: 'enhancers.html', name: 'Health', tag: 'Supplements · caffeine · meds · food · water · recovery', wide: true,
+    links: [ { file: 'enhancers.html', name: 'Enhancers' }, { file: 'food.html', name: 'Food & Water' }, { file: 'fitband.html', name: 'Fitness Band' } ] },
+  { file: 'gym.html', name: 'Training', tag: 'Workouts · sets & reps · body progress', wide: true,
+    links: [ { file: 'gym.html', name: 'Gym' }, { file: 'logger.html', name: 'Logger' }, { file: 'progress.html', name: 'Progress' } ] },
+  { file: 'peak.html', name: 'Peak', tag: 'Daily readiness · energy curve', wide: true,
+    links: [ { file: 'peak.html', name: 'Tracker' }, { file: 'peak-standalone.html', name: 'Standalone' } ] },
+  { file: 'mentor.html', name: 'Nova', tag: 'Your AI mentor · avatar · studio', wide: true, iconFile: 'nova-studio.html',
+    links: [ { file: 'mentor.html', name: 'Mentor' }, { file: 'ai-avatar-2.html', name: 'AI Mentor' }, { file: 'nova-studio.html', name: 'Nova Studio' } ] },
+  { file: 'finance.html', name: 'Finance', tag: 'Net worth · subs · orders · wishlist', wide: true },
+  { file: 'creator.html', name: 'Creator', tag: 'Schedule · accounts · analytics' },
+  { file: 'goals.html',   name: 'Goals',   tag: 'Goals & streaks' },
 ];
 
 /* ============================================================
@@ -636,18 +647,22 @@ function artFor(file){ return ART[file] || 'linear-gradient(135deg,#8B5CF6,#22D3
 /* Animated neon icons live in icons.js (window.DASH_ICONS), keyed by page. */
 function iconSvg(file){ return (window.DASH_ICONS && window.DASH_ICONS[file]) || ''; }
 function cardHtml(a, i){
-  const st = statFor(a.file);
+  const files = a.links ? a.links.map(l => l.file) : [a.file];
+  let st = null; for (const f of files){ st = statFor(f); if (st) break; }
   const m = /#[0-9A-Fa-f]{6}/.exec(artFor(a.file));
   const accent = m ? m[0] : "#6EE7B7";
   const num = "·" + String((i || 0) + 1).padStart(2, "0");
-  return '<a class="card' + (a.wide ? ' tileWide' : '') + '" href="' + a.file + '" style="--accent:' + accent + '">'
+  const chips = a.links ? '<span class="tileLinks">' + a.links.map(l => '<a class="tileLink" href="' + l.file + '">' + esc(l.name) + '</a>').join('') + '</span>' : '';
+  return '<div class="card' + (a.wide ? ' tileWide' : '') + (a.links ? ' tileGroup' : '') + '" style="--accent:' + accent + '">'
+    + '<a class="tileMain" href="' + a.file + '" aria-label="' + esc(a.name) + '"></a>'
     + '<span class="tileNum">' + num + '</span>'
-    + '<span class="tileIcon" aria-hidden>' + iconSvg(a.file) + '</span>'
+    + '<span class="tileIcon" aria-hidden>' + iconSvg(a.iconFile || a.file) + '</span>'
     + '<span class="tileSpacer"></span>'
     + (st ? '<span class="tileStat">' + esc(st.label) + ' · <b>' + esc(st.value) + '</b></span>' : '')
     + '<span class="tileTitle">' + esc(a.name) + '</span>'
-    + '<span class="tileFoot"><span class="tileSub">' + esc(a.tag) + '</span><span class="tileArrow" aria-hidden>→</span></span>'
-    + '</a>';
+    + (a.links ? '<span class="tileSub tileSubGroup">' + esc(a.tag) + '</span>' : '')
+    + '<span class="tileFoot">' + (a.links ? chips : '<span class="tileSub">' + esc(a.tag) + '</span>') + '<span class="tileArrow" aria-hidden>→</span></span>'
+    + '</div>';
 }
 
 /* ============================================================
