@@ -52,8 +52,11 @@ window.PatronDB = (function () {
   /* ---- which localStorage keys ride in the snapshot ----
    * Everything EXCEPT this device's connection/bookkeeping settings and
    * per-device preferences. All actual app data rides along. */
+  // Storage method names: an old "localStorage.setItem = fn" (which Chrome stores
+  // as an ITEM called "setItem") leaked these into the data; never sync them.
+  const JUNK = { setItem: 1, removeItem: 1, getItem: 1, key: 1, clear: 1, length: 1 };
   function _skip(k) {
-    return !k
+    return !k || JUNK[k] === 1
       || k.indexOf('po_supabase') === 0
       || k === TS_KEY || k === PH_KEY || k === BASE_KEY
       || k === 'patron_theme'                   // theme is a per-device preference
@@ -117,7 +120,7 @@ window.PatronDB = (function () {
     _lastSyncedHash = hash;
   }
   function _base() {
-    try { const b = JSON.parse(localStorage.getItem(BASE_KEY) || 'null'); return b && typeof b === 'object' ? b : null; } catch (_) { return null; }
+    try { const b = JSON.parse(localStorage.getItem(BASE_KEY) || 'null'); return b && typeof b === 'object' ? _clean(b) : null; } catch (_) { return null; }
   }
 
   let _lastSyncedHash = localStorage.getItem(PH_KEY);
@@ -170,12 +173,14 @@ window.PatronDB = (function () {
     return out;
   }
 
+  function _clean(blob) { const o = {}; for (const k in blob) if (!_skip(k)) o[k] = blob[k]; return o; }
+  function _hasJunk(blob) { for (const k in blob) if (_skip(k)) return true; return false; }
   async function _fetchSnapshot() {
     if (!sb) return null;
     try {
       const { data, error } = await sb.from('app_state').select('data,updated_at').eq('key', SNAP_KEY).maybeSingle();
       if (error) return { error: true };
-      if (data && data.data && data.data.blob) return { blob: data.data.blob, ts: data.data.ts || 0, updated_at: data.updated_at };
+      if (data && data.data && data.data.blob) return { blob: _clean(data.data.blob), ts: data.data.ts || 0, updated_at: data.updated_at, dirty: _hasJunk(data.data.blob) };
       return null;
     } catch (_) { return { error: true }; }
   }
@@ -197,10 +202,17 @@ window.PatronDB = (function () {
   // Once we decide to reload onto fresh data, ignore the page's own late
   // writes (it would otherwise save its stale in-memory copy back over it).
   let _reloading = false;
-  const _origSet = localStorage.setItem.bind(localStorage);
+  // (patched on Storage.prototype: assigning localStorage.setItem would only store
+  // an item called "setItem")
+  const _protoSet = Storage.prototype.setItem;
+  const _origSet = function (k, v) { return _protoSet.call(localStorage, k, v); };
   try {
-    localStorage.setItem = function (k, v) { if (_reloading && !_skip(k)) return; return _origSet(k, v); };
+    Storage.prototype.setItem = function (k, v) {
+      if (this === window.localStorage && _reloading && !_skip(k)) return;
+      return _protoSet.call(this, k, v);
+    };
   } catch (_) {}
+  try { for (const j in JUNK) if (localStorage.getItem(j) != null) localStorage.removeItem(j); } catch (_) {}
   function _reloadOnce() {
     // allow up to 3 sync reloads in 20 s, so a bad loop can never trap the page
     let n = [];
@@ -238,7 +250,7 @@ window.PatronDB = (function () {
         const merged = _mergeBlobs(base, local, cloud);
 
         let ts = snap ? snap.ts : Date.now();
-        if (!snap || _hash(merged) !== _hash(cloud)) {
+        if (!snap || snap.dirty || _hash(merged) !== _hash(cloud)) {
           ts = await _write(merged, snap);
           if (ts === -1) continue;                            // lost the race: re-read and merge again
           if (!ts) return;                                    // network error: keep local, retry later

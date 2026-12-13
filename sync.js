@@ -62,13 +62,19 @@
   for (const g in GROUPS) state[g] = { ready: false, last: null, timer: null, pending: null, inflight: 0 };
   let suppress = false;
 
-  const origSet = localStorage.setItem.bind(localStorage);
-  const origRemove = localStorage.removeItem.bind(localStorage);
-  localStorage.setItem = function (k, v) {
+  // Patched on Storage.prototype: "localStorage.setItem = fn" does not replace the
+  // method in browsers, it only stores an item called "setItem".
+  const protoSet = Storage.prototype.setItem, protoRemove = Storage.prototype.removeItem;
+  const origSet = (k, v) => protoSet.call(localStorage, k, v);
+  const origRemove = (k) => protoRemove.call(localStorage, k);
+  try { ['setItem', 'removeItem'].forEach(j => { if (localStorage.getItem(j) != null) origRemove(j); }); } catch (e) {}
+  Storage.prototype.setItem = function (k, v) {
+    if (this !== window.localStorage) return protoSet.call(this, k, v);
     origSet(k, v);
     try { const g = !suppress && groupOf(k); if (g && state[g].ready) schedulePush(g); } catch (e) {}   // before the first cloud read, the cloud wins (a page saving its defaults at boot must never overwrite it)
   };
-  localStorage.removeItem = function (k) {
+  Storage.prototype.removeItem = function (k) {
+    if (this !== window.localStorage) return protoRemove.call(this, k);
     origRemove(k);
     try { const g = !suppress && groupOf(k); if (g && state[g].ready) schedulePush(g); } catch (e) {}   // before the first cloud read, the cloud wins (a page saving its defaults at boot must never overwrite it)
   };
