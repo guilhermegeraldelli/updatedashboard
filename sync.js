@@ -14,6 +14,7 @@
   'use strict';
   const SUPABASE_URL = 'https://bkgboyaqkylmxeileceu.supabase.co';
   const SUPABASE_KEY = 'sb_publishable_H003gYfz8lKkZnsSNQqteg_unKBlEY7';
+  window.DASH_SUPA = { url: SUPABASE_URL, key: SUPABASE_KEY };   // for pages that update another app's row (Logger rename -> Gym)
   const REST = SUPABASE_URL + '/rest/v1/app_state';
   const HEADERS = { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json' };
 

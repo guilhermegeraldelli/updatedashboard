@@ -755,12 +755,63 @@
   /* back to the dashboard, top-left on every view */
   .lg-back{position:relative;z-index:2;max-width:1160px;margin:0 auto 22px !important}
   body.lib-browsing .lg-back{display:none}
+
+  /* ===== workout: Start workout -> live timer pinned to the top -> Finish workout ===== */
+  html,body{overflow-x:clip !important}   /* hidden would turn body into a scroll box and break the sticky bar */
+  .wk-bar{position:relative;z-index:30;width:100%;max-width:620px;margin:0 auto 20px}
+  .wk-bar.on{position:sticky;top:10px}
+  .wk-bar:empty{display:none}
+  body.view-board .wk-bar{max-width:1160px}
+  body.lib-browsing .wk-bar{display:none}
+  .wk-idle,.wk-live{display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:18px;border:1px solid rgba(110,231,183,.24);background:rgba(110,231,183,.05)}
+  .wk-live{background:rgba(5,12,9,.92);border-color:rgba(110,231,183,.45);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
+    box-shadow:0 18px 50px -14px rgba(0,0,0,.85),0 0 30px rgba(110,231,183,.08)}
+  .wk-idle>div,.wk-mid{flex:1;min-width:0}
+  .wk-eyebrow{font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .wk-idle-t{font-family:var(--serif);font-size:23px;line-height:1.1;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .wk-time{font-family:var(--serif);font-style:italic;font-size:34px;line-height:1;color:var(--mint);font-variant-numeric:tabular-nums;margin-top:3px}
+  .wk-dot{flex:none;width:10px;height:10px;border-radius:50%;background:var(--mint);animation:wkPulse 1.6s ease-out infinite}
+  @keyframes wkPulse{0%{box-shadow:0 0 0 0 rgba(110,231,183,.55)}100%{box-shadow:0 0 0 12px rgba(110,231,183,0)}}
+  .wk-sets{flex:none;font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+  .wk-sets b{color:var(--fg);font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
+  .wk-btn{flex:none;border:0;cursor:pointer;border-radius:999px;padding:12px 20px;font-family:var(--sans);font-weight:700;font-size:14px;white-space:nowrap;
+    transition:transform .15s var(--spring),background .2s,box-shadow .2s}
+  .wk-btn:active{transform:scale(.96)}
+  .wk-start{background:var(--mint);color:#04140d;box-shadow:0 10px 28px -10px rgba(110,231,183,.6)}
+  .wk-start:hover{transform:translateY(-1px)}
+  .wk-finish{background:rgba(241,207,122,.13);color:var(--gold);border:1px solid rgba(241,207,122,.5)}
+  .wk-finish:hover{background:rgba(241,207,122,.22)}
+  .wk-resume{background:rgba(110,231,183,.1);color:var(--mint);border:1px solid rgba(110,231,183,.4)}
+  @media (max-width:560px){
+    .wk-idle,.wk-live{padding:12px 13px;gap:10px}
+    .wk-time{font-size:28px} .wk-idle-t{font-size:20px}
+    .wk-btn{padding:11px 15px;font-size:13px}
+    .wk-sets{display:none}
+  }
+  @media (prefers-reduced-motion:reduce){.wk-dot{animation:none}}
+  .cele-time{font-family:var(--serif);font-style:italic}
+
+  /* ===== tap a lift's name to rename it (same lift on every day + the Gym tab) ===== */
+  .lift-name{cursor:text;border-bottom:1px dashed transparent;transition:border-color .2s}
+  .lift-name:hover{border-bottom-color:rgba(110,231,183,.45)}
+  .lift-pen{flex:none;width:24px;height:24px;display:grid;place-items:center;background:none;border:0;padding:0;color:var(--mint);opacity:.35;cursor:pointer;transition:opacity .2s}
+  .lift-pen:hover,.lift-head:hover .lift-pen{opacity:.85}
+  .lift-pen svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .lift-name-edit{font-family:var(--serif);font-size:28px;line-height:1;letter-spacing:-.01em;color:var(--fg);background:transparent;border:0;
+    border-bottom:1px solid rgba(110,231,183,.55);outline:none;padding:0 0 2px;min-width:0;flex:1;caret-color:var(--mint)}
+  .lg-toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));z-index:80;transform:translateX(-50%) translateY(8px);opacity:0;
+    background:rgba(8,14,10,.95);border:1px solid rgba(110,231,183,.4);color:var(--fg);font-size:13px;padding:10px 16px;border-radius:999px;
+    transition:opacity .25s,transform .25s;pointer-events:none;white-space:nowrap}
+  .lg-toast.on{opacity:1;transform:translateX(-50%)}
+  .lg-toast b{color:var(--mint);font-weight:600}
 </style>
 </head>
 <body>
 <canvas id="snow"></canvas>
 <div class="atmos"></div>
 <div class="ph lg-back"><a class="ph-back" href="index.html"><span>←</span> Liam</a></div>
+<!-- workout bar: Start workout -> live timer (pinned while you scroll) -> Finish workout -->
+<div class="wk-bar" id="wkBar"></div>
 
 <!-- @episode-start:logger -->
 <!-- Episode 2 markup: the workout logger shell (progress rail, list, finish, actions). -->
@@ -787,7 +838,7 @@
   <div id="list"></div>
 
   <div class="finish-wrap" id="finishWrap">
-    <button class="finish" id="finishBtn"><svg viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></svg> Finish session</button>
+    <button class="finish" id="finishBtn"><svg viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></svg> Finish workout</button>
     <div class="finish-cap" id="finishCap"></div>
   </div>
 
@@ -1182,6 +1233,7 @@
     paintFinish();
     syncCelebrations();
     if (typeof paintDayChrome === 'function') paintDayChrome();   // session: keep the day title + split rail in sync
+    if (typeof renderWorkoutBar === 'function') renderWorkoutBar();
   }
 
   function liftCard(lift){
@@ -1202,7 +1254,8 @@
     el.innerHTML =
       '<div class="lift-head">' +
         '<span class="glyph" aria-hidden="true">' + SVG(GLYPH[lift.muscle] || GLYPH.chest) + '</span>' +
-        '<span class="lift-name">' + esc(lift.name) + '</span>' +
+        '<span class="lift-name" title="Tap to rename">' + esc(lift.name) + '</span>' +
+        '<button class="lift-pen" type="button" aria-label="Rename" title="Rename">' + SVG('<path d="M17 3l4 4L8 20l-5 1 1-5z"/>') + '</button>' +
         '<span class="info" title="About this lift">i</span>' +
         (conquered ? '<span class="conqueredStar" title="Progressive overload conquered">' + SVG(ICON.star) + '</span>' : '') +
         '<span class="sp"></span>' +
@@ -1224,6 +1277,8 @@
     lift.sets.forEach((set, i) => rows.appendChild(setRow(lift, set, i, unit)));
     el.querySelector('.lift-x').onclick = () => hideLift(lift.id);
     el.querySelector('.info').onclick = () => openInfo(lift);
+    el.querySelector('.lift-name').onclick = () => startLiftRename(el, lift);
+    el.querySelector('.lift-pen').onclick = () => startLiftRename(el, lift);
     el.querySelector('[data-act="swap"]').onclick = () => openSwap(lift);
     el.querySelector('[data-act="history"]').onclick = () => openOverload(lift);
     el.querySelector('[data-act="tune"]').onclick = () => openTune(lift);
@@ -1777,6 +1832,9 @@
   function finishSession(){
     if (typeof rcDismiss === 'function') rcDismiss();   // ep4: a finished session has no set to rest for
     let lifts = 0, totalSets = 0; const prs = [];
+    const anyLogged = LIFTS.some(l => !l.hidden && l.sets.some(s => s.done || s.failed));
+    if (!anyLogged){ if (DATA.active && confirm(wkT('No sets logged in this workout. End it anyway?'))){ wkEnd(0); saveLog(); render(); } return; }
+    let durMs = 0;
     LIFTS.filter(l => !l.hidden).forEach(lift => {
       const logged = lift.sets.filter(s => s.done || s.failed);
       if (!logged.length) return;
@@ -1792,10 +1850,11 @@
       if (isPR) prs.push({ name: lift.name, kg, perHand: lift.perHand });
     });
     if (!lifts) return;
+    durMs = wkEnd(totalSets);
     saveLog(); render();
-    showCelebration(lifts, totalSets, prs);
+    showCelebration(lifts, totalSets, prs, durMs);
   }
-  function showCelebration(lifts, totalSets, prs){
+  function showCelebration(lifts, totalSets, prs, durMs){
     const cele = document.getElementById('cele');
     const star = '<svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="celeGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbe9b0"/><stop offset="1" stop-color="#e0a83a"/></linearGradient></defs><path fill="url(#celeGrad)" d="M12 2l2.9 6.1 6.6.9-4.8 4.6 1.2 6.6L12 18.5 6.1 20.8l1.2-6.6L2.5 9.6l6.6-.9z"/></svg>';
     const sparks = Array.from({ length: 8 }, (_, i) => {
@@ -1812,6 +1871,7 @@
         '<div class="cele-stat"><div class="cele-statN">' + totalSets + '</div><div class="cele-statK">set' + (totalSets > 1 ? 's' : '') + '</div></div>' +
         '<div class="cele-statDiv"></div>' +
         '<div class="cele-stat"><div class="cele-statN">' + lifts + '</div><div class="cele-statK">lift' + (lifts > 1 ? 's' : '') + '</div></div>' +
+        (durMs ? '<div class="cele-statDiv"></div><div class="cele-stat"><div class="cele-statN cele-time">' + wkFmt(durMs) + '</div><div class="cele-statK">time</div></div>' : '') +
       '</div>' +
       (prLines ? '<div class="cele-prs">' + prLines + '</div>' : '') +
       '<button class="cele-done" id="celeDone">Done</button>';
@@ -2344,6 +2404,7 @@
     document.body.classList.toggle('view-board', VIEW === 'board');
     if (VIEW === 'board') renderBoard();
     else { paintDayChrome(); liftAnimOnce = true; render(); }
+    renderWorkoutBar();
   }
 
   // tap the big day title to rename it in place. Enter or tap-away commits,
@@ -2558,6 +2619,154 @@
     openSetup();
   }
   // @episode-end:session
+
+  // ====================================================================
+  // WORKOUT TIMER. Start workout stamps DATA.active, so the clock survives a
+  // reload and follows you to your other devices (DATA syncs to the cloud).
+  // The bar pins to the top while you train. Finish workout (bar or the
+  // button under the lifts) saves the logged sets as usual and records the
+  // workout in DATA.workouts: day, start, end, sets.
+  // ====================================================================
+  const wkT = s => (window.dashTr ? window.dashTr(s) : s);
+  const wkPad = n => String(n).padStart(2, '0');
+  let wkTick = null;
+  function wkFmt(ms){
+    const s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60);
+    return h ? h + ':' + wkPad(m) + ':' + wkPad(s % 60) : m + ':' + wkPad(s % 60);
+  }
+  function wkDay(){ const a = DATA.active; return (a && DATA.days.find(d => d.id === a.dayId)) || null; }
+  function wkLogged(){
+    const d = wkDay(); if (!d) return 0;
+    let n = 0; d.lifts.filter(l => !l.hidden).forEach(l => l.sets.forEach(s => { if (s.done || s.failed) n++; }));
+    return n;
+  }
+  function wkStart(){
+    DATA.active = { start: new Date().toISOString(), dayId: DATA.activeDayId };
+    saveLog(); renderWorkoutBar();
+  }
+  // closes the active workout, records it, returns its length in ms (0 if none)
+  function wkEnd(sets){
+    const a = DATA.active; if (!a) return 0;
+    const end = new Date(), ms = end - new Date(a.start);
+    const d = wkDay();
+    DATA.workouts = Array.isArray(DATA.workouts) ? DATA.workouts : [];
+    DATA.workouts.push({ date: offsetDate(0), dayId: a.dayId, day: d ? d.name : '', start: a.start, end: end.toISOString(), sets: sets || 0 });
+    delete DATA.active;
+    return ms;
+  }
+  function wkFinish(){
+    const d = wkDay();
+    if (d && d.id !== DATA.activeDayId) switchDay(d.id);
+    finishSession();
+    renderWorkoutBar();
+  }
+  function renderWorkoutBar(){
+    const bar = document.getElementById('wkBar'); if (!bar) return;
+    const a = DATA && DATA.active;
+    if (!a){
+      clearInterval(wkTick); wkTick = null;
+      bar.className = 'wk-bar';
+      if (VIEW !== 'day'){ bar.innerHTML = ''; return; }
+      bar.innerHTML = '<div class="wk-idle"><div><div class="wk-eyebrow">' + esc(wkT('Ready when you are')) + '</div>' +
+        '<div class="wk-idle-t">' + esc(activeDay().name) + '</div></div>' +
+        '<button class="wk-btn wk-start" id="wkStart" type="button">&#9654; ' + esc(wkT('Start workout')) + '</button></div>';
+      document.getElementById('wkStart').onclick = wkStart;
+      return;
+    }
+    const d = wkDay();
+    const away = VIEW !== 'day' || (d && d.id !== DATA.activeDayId);
+    bar.className = 'wk-bar on';
+    bar.innerHTML = '<div class="wk-live"><span class="wk-dot" aria-hidden="true"></span>' +
+      '<div class="wk-mid"><div class="wk-eyebrow">' + esc(wkT('Workout in progress')) + (d ? ' &middot; ' + esc(d.name) : '') + '</div>' +
+      '<div class="wk-time" id="wkTime">' + wkFmt(Date.now() - new Date(a.start)) + '</div></div>' +
+      '<div class="wk-sets" id="wkSets"></div>' +
+      (away ? '<button class="wk-btn wk-resume" id="wkResume" type="button">' + esc(wkT('Back to it')) + '</button>' : '') +
+      '<button class="wk-btn wk-finish" id="wkFinish" type="button">' + esc(wkT('Finish workout')) + '</button></div>';
+    document.getElementById('wkFinish').onclick = wkFinish;
+    const r = document.getElementById('wkResume');
+    if (r) r.onclick = () => { if (d) switchDay(d.id); showView('day'); };
+    wkPaint();
+    if (!wkTick) wkTick = setInterval(wkPaint, 1000);
+  }
+  function wkPaint(){
+    const a = DATA && DATA.active; const t = document.getElementById('wkTime');
+    if (!a || !t){ renderWorkoutBar(); return; }
+    t.textContent = wkFmt(Date.now() - new Date(a.start));
+    const n = wkLogged(), el = document.getElementById('wkSets');
+    if (el) el.innerHTML = '<b>' + n + '</b> ' + esc(wkT(n === 1 ? 'set' : 'sets'));
+  }
+
+  // ====================================================================
+  // RENAME. Tap a lift's name (or the pen) to rename it. The same lift on your
+  // other days gets the new name, and so does the matching exercise in the Gym
+  // tab (on this device and in the cloud). History stays attached.
+  // ====================================================================
+  function lgToast(html){
+    let t = document.getElementById('lgToast');
+    if (!t){ t = document.createElement('div'); t.id = 'lgToast'; t.className = 'lg-toast'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
+    t.innerHTML = html; t.classList.add('on');
+    clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), 3200);
+  }
+  function startLiftRename(card, lift){
+    const nameEl = card.querySelector('.lift-name'); if (!nameEl) return;
+    const inp = document.createElement('input');
+    inp.className = 'lift-name-edit'; inp.value = lift.name; inp.maxLength = 60;
+    inp.autocomplete = 'off'; inp.spellcheck = false; inp.setAttribute('aria-label', 'Lift name');
+    nameEl.replaceWith(inp);
+    const pen = card.querySelector('.lift-pen'); if (pen) pen.style.display = 'none';
+    inp.focus(); inp.select();
+    let done = false;
+    const commit = keep => {
+      if (done) return; done = true;
+      const v = keep ? inp.value.trim() : '';
+      if (v && v !== lift.name) renameLift(lift.name, v); else render();
+    };
+    inp.onblur = () => commit(true);
+    inp.onkeydown = e => {
+      if (e.key === 'Enter'){ e.preventDefault(); inp.blur(); }
+      else if (e.key === 'Escape'){ e.preventDefault(); commit(false); }
+    };
+  }
+  function renameLift(oldName, newName){
+    const key = String(oldName).trim().toLowerCase();
+    const days = new Set();
+    DATA.days.forEach(d => (d.lifts || []).forEach(l => {
+      if (String(l.name).trim().toLowerCase() === key){ l.name = newName; days.add(d.id); }
+    }));
+    saveLog(); render();
+    lgToast(wkT('Renamed to') + ' <b>' + esc(newName) + '</b> &middot; ' + days.size + ' ' + esc(wkT(days.size === 1 ? 'day' : 'days')));
+    renameInGym(key, newName).then(n => {
+      if (n) lgToast(wkT('Renamed to') + ' <b>' + esc(newName) + '</b> &middot; ' + days.size + ' ' + esc(wkT(days.size === 1 ? 'day' : 'days')) + ' + ' + esc(wkT('Gym')));
+    });
+  }
+  // The Gym tab keeps its exercises in its own store (po_coach_v1, cloud row "po-coach").
+  function renameGymState(st, key, newName){
+    let n = 0;
+    if (st && Array.isArray(st.exercises)) st.exercises.forEach(e => { if (e && String(e.name).trim().toLowerCase() === key){ e.name = newName; n++; } });
+    return n;
+  }
+  async function renameInGym(key, newName){
+    let n = 0;
+    try {
+      const st = JSON.parse(localStorage.getItem('po_coach_v1') || 'null');
+      const c = renameGymState(st, key, newName);
+      if (c){ localStorage.setItem('po_coach_v1', JSON.stringify(st)); n = c; }
+    } catch(e){}
+    const S = window.DASH_SUPA; if (!S) return n;
+    try {
+      const H = { apikey: S.key, Authorization: 'Bearer ' + S.key, 'Content-Type': 'application/json' };
+      const r = await fetch(S.url + '/rest/v1/app_state?select=data&key=eq.po-coach', { headers: H, cache: 'no-store' });
+      if (!r.ok) return n;
+      const rows = await r.json(); const data = rows[0] && rows[0].data;
+      if (!data || !data.po_coach_v1) return n;
+      const c = renameGymState(data.po_coach_v1, key, newName);
+      if (!c) return n;
+      const w = await fetch(S.url + '/rest/v1/app_state?on_conflict=key', { method: 'POST',
+        headers: Object.assign({ Prefer: 'resolution=merge-duplicates' }, H),
+        body: JSON.stringify({ key: 'po-coach', data, updated_at: new Date().toISOString() }) });
+      return w.ok ? Math.max(n, c) : n;
+    } catch(e){ return n; }
+  }
 
   // @episode-start:logger
   // bottom actions + boot
