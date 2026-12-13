@@ -14,6 +14,13 @@
   var OWN = '.vk-atmosphere,.vk-mountains,.vk-particles,body>.atmos,body>canvas#snow';
   // and the page-level fills/washes that would cover it
   var CLEAR = 'html:root body::before{display:none!important}html:root .vk-page,html:root main.page,html:root .page.grain-overlay{background:transparent!important}html:root .grain-overlay::after,html:root body.vk-grain::after,html:root main.page::before,html:root .vk-page::before{display:none!important}';
+  // Theme picker (Nocturne / Aurora / Daylight): the Daylight button carries
+  // data-theme="daylight", so it picked up the light theme's dark text and
+  // was hard to read on the dark pages. Keep every label light there.
+  var N = 'html:not([data-theme="daylight"]) ';
+  var THEME_CSS = N + '.themeBtn{color:rgba(255,255,255,.62)!important}'
+    + N + '.themeBtn:hover{color:rgba(255,255,255,.88)!important}'
+    + N + '.themeBtn.themeBtnActive{color:#fff!important}';
   var FRAME_CSS = 'html:root{color-scheme:dark!important}html:root,html:root body{background:transparent!important;background-color:transparent!important}'
     + OWN + '{display:none!important}' + CLEAR;
   var TOP_CSS = 'html:root{background:#000!important}html:root body{background:transparent!important}'
@@ -27,7 +34,7 @@
 
   var st = document.createElement('style');
   st.id = 'dash-bg';
-  st.textContent = framed ? FRAME_CSS : TOP_CSS;
+  st.textContent = (framed ? FRAME_CSS : TOP_CSS) + THEME_CSS;
   (document.head || document.documentElement).appendChild(st);
   if (framed) return;
 

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<script src="bg.js?v=1"></script>
+<script src="bg.js?v=2"></script>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <link rel="manifest" href="manifest.webmanifest" />
@@ -376,17 +376,17 @@ body{ background:#000 !important; font-family:'Inter',-apple-system,sans-serif; 
 /* Apps grouped by theme: one panel per theme, with a quick link to each page in it.
    The panel itself opens the first page; the chips open the others. */
 const APPS = [
-  { tab: 'band', file: 'fitband.html', group: 'health', iconFile: 'enhancers.html', name: 'Health', tag: 'Supplements · caffeine · meds · food · water · recovery', wide: true,
+  { tab: 'band', file: 'fitband.html', group: 'health', accent: '#A3E635', iconFile: 'enhancers.html', name: 'Health', tag: 'Supplements · caffeine · meds · food · water · recovery', wide: true,
     links: [ { tab: 'band', file: 'fitband.html', name: 'Fitness Band' }, { tab: 'enhancers', file: 'enhancers.html', name: 'Enhancers' }, { tab: 'food', file: 'food.html', name: 'Food & Water' } ] },
-  { tab: 'gym', file: 'gym.html', group: 'training', name: 'Training', tag: 'Workouts · sets & reps · body progress', wide: true,
+  { tab: 'gym', file: 'gym.html', group: 'training', accent: '#F472B6', name: 'Training', tag: 'Workouts · sets & reps · body progress', wide: true,
     links: [ { tab: 'gym', file: 'gym.html', name: 'Gym' }, { tab: 'logger', file: 'logger.html', name: 'Logger' }, { tab: 'progress', file: 'progress.html', name: 'Progress' } ] },
-  { tab: 'tracker', file: 'peak.html', group: 'peak', name: 'Peak', tag: 'Daily readiness · energy curve', wide: true,
+  { tab: 'tracker', file: 'peak.html', group: 'peak', accent: '#22D3EE', name: 'Peak', tag: 'Daily readiness · energy curve', wide: true,
     links: [ { tab: 'tracker', file: 'peak.html', name: 'Tracker' }, { tab: 'standalone', file: 'peak-standalone.html', name: 'Standalone' } ] },
-  { tab: 'mentor', file: 'mentor.html', group: 'nova', name: 'Nova', tag: 'Your AI mentor · avatar · studio', wide: true, iconFile: 'nova-studio.html',
+  { tab: 'mentor', file: 'mentor.html', group: 'nova', accent: '#A78BFA', name: 'Nova', tag: 'Your AI mentor · avatar · studio', wide: true, iconFile: 'nova-studio.html',
     links: [ { tab: 'mentor', file: 'mentor.html', name: 'Mentor' }, { tab: 'avatar', file: 'ai-avatar-2.html', name: 'AI Mentor' }, { tab: 'studio', file: 'nova-studio.html', name: 'Nova Studio' } ] },
-  { file: 'finance.html', name: 'Finance', tag: 'Net worth · subs · orders · wishlist', wide: true },
-  { file: 'creator.html', name: 'Creator', tag: 'Schedule · accounts · analytics' },
-  { file: 'goals.html',   name: 'Goals',   tag: 'Goals & streaks' },
+  { file: 'finance.html', accent: '#60A5FA', name: 'Finance', tag: 'Net worth · subs · orders · wishlist', wide: true },
+  { file: 'creator.html', accent: '#FBBF24', name: 'Creator', tag: 'Schedule · accounts · analytics' },
+  { file: 'goals.html',   accent: '#FB923C', name: 'Goals',   tag: 'Goals & streaks' },
 ];
 
 /* ============================================================
@@ -651,7 +651,7 @@ function cardHtml(a, i){
   const files = a.links ? a.links.map(l => l.file) : [a.file];
   let st = null; for (const f of files){ st = statFor(f); if (st) break; }
   const m = /#[0-9A-Fa-f]{6}/.exec(artFor(a.file));
-  const accent = m ? m[0] : "#6EE7B7";
+  const accent = a.accent || (m ? m[0] : "#6EE7B7");
   const num = "·" + String((i || 0) + 1).padStart(2, "0");
   const chips = a.links ? '<span class="tileLinks">' + a.links.map(l => '<a class="tileLink" href="group.html?g=' + a.group + '#' + l.tab + '">' + esc(l.name) + '</a>').join('') + '</span>' : '';
   return '<div class="card' + (a.wide ? ' tileWide' : '') + (a.links ? ' tileGroup' : '') + '" style="--accent:' + accent + '">'
