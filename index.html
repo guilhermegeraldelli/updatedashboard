@@ -375,8 +375,8 @@ body{ background:#000 !important; font-family:'Inter',-apple-system,sans-serif; 
 /* Apps grouped by theme: one panel per theme, with a quick link to each page in it.
    The panel itself opens the first page; the chips open the others. */
 const APPS = [
-  { tab: 'enhancers', file: 'enhancers.html', group: 'health', name: 'Health', tag: 'Supplements · caffeine · meds · food · water · recovery', wide: true,
-    links: [ { tab: 'enhancers', file: 'enhancers.html', name: 'Enhancers' }, { tab: 'food', file: 'food.html', name: 'Food & Water' }, { tab: 'band', file: 'fitband.html', name: 'Fitness Band' } ] },
+  { tab: 'band', file: 'fitband.html', group: 'health', iconFile: 'enhancers.html', name: 'Health', tag: 'Supplements · caffeine · meds · food · water · recovery', wide: true,
+    links: [ { tab: 'band', file: 'fitband.html', name: 'Fitness Band' }, { tab: 'enhancers', file: 'enhancers.html', name: 'Enhancers' }, { tab: 'food', file: 'food.html', name: 'Food & Water' } ] },
   { tab: 'gym', file: 'gym.html', group: 'training', name: 'Training', tag: 'Workouts · sets & reps · body progress', wide: true,
     links: [ { tab: 'gym', file: 'gym.html', name: 'Gym' }, { tab: 'logger', file: 'logger.html', name: 'Logger' }, { tab: 'progress', file: 'progress.html', name: 'Progress' } ] },
   { tab: 'tracker', file: 'peak.html', group: 'peak', name: 'Peak', tag: 'Daily readiness · energy curve', wide: true,
