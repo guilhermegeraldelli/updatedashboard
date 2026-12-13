@@ -113,6 +113,7 @@ body{ background:var(--bg); color:var(--fg); font-family:var(--font-ui),-apple-s
 @media (prefers-reduced-motion:reduce){ .recRing::before{animation:none} .recFill{transition:none} }
 </style>
 <link rel="stylesheet" href="skin.css?v=1">
+<link rel="stylesheet" href="pagehead.css?v=1">
 </head>
 <body>
 <main class="page"><div class="shell" id="app"></div></main>
@@ -252,8 +253,8 @@ function render(){
       +'</section>';
   }
   document.getElementById('app').innerHTML =
-    '<header class="header"><div><h1 class="title">Recovery</h1><p class="subtitle">readiness · sleep · trends</p></div>'
-    +'<a class="backLink" href="index.html">← Liam</a></header>' + body;
+    '<header class="ph"><a class="ph-back" href="index.html"><span>←</span> Liam</a><div class="ph-row"><div class="ph-text"><h1 class="ph-title">Recovery</h1><p class="ph-sub">readiness · sleep · trends</p></div>'
+    +'<div class="ph-controls"></div></div></header>' + body;
 }
 
 document.addEventListener('click',e=>{ const b=e.target.closest('[data-range]'); if(b){ range=parseInt(b.dataset.range,10)||14; render(); } });

@@ -43,6 +43,9 @@
   function placeSwitch() {
     if (document.querySelector('.lang-switch')) return;
     if (document.readyState === 'loading' || !document.body) return; // wait until the page is parsed
+    // Standard page header (pagehead.css): first in the controls group, like Finance
+    const phc = document.querySelector('.ph-controls');
+    if (phc) { phc.insertBefore(makeSwitch(), phc.firstChild); return; }
     // Hub: start of the header controls (theme · profile · gear)
     const hub = document.querySelector('.headerControls');
     if (hub) { hub.insertBefore(makeSwitch(), hub.firstChild); return; }
@@ -100,6 +103,22 @@
 
   /* ---------------- exact strings ---------------- */
   const EXACT = {
+    // standard page headers (pagehead.css) — titles + subtitles used across the suite
+    "Gym": "Academia", "Progressive overload coach": "Treino de sobrecarga progressiva",
+    "Goals": "Metas", "Goals · to-do · streaks": "Metas · tarefas · sequências",
+    "Creator": "Criador", "Schedule · accounts · analytics": "Agenda · contas · métricas",
+    "Progress": "Progresso", "weight log · progress photos": "registro de peso · fotos de progresso",
+    "Water": "Água", "Daily hydration · personal target": "Hidratação diária · meta pessoal",
+    "Fitness Band": "Pulseira Fitness", "Recovery · sleep · strain · HRV": "Recuperação · sono · esforço · VFC",
+    "recovery · sleep · strain · trends": "recuperação · sono · esforço · tendências",
+    "Supplements": "Suplementos", "Daily stack · resets at 6 AM": "Stack diário · reinicia às 6h",
+    "Stimulants": "Estimulantes", "caffeine · peak & crash timing": "cafeína · horário do pico e da queda",
+    "Recovery": "Recuperação", "readiness · sleep · trends": "prontidão · sono · tendências",
+    "onset · peak · comedown · clearance": "início · pico · queda · eliminação",
+    "Macros": "Macros", "protein · carbs · fat": "proteína · carboidratos · gordura",
+    "Enhancers": "Suplementação", "supplements · stimulants · meds — one stack": "suplementos · estimulantes · remédios — um só stack",
+    "Food & Water": "Comida e Água", "hydration target · daily macros": "meta de hidratação · macros do dia",
+    "Dashboard": "Painel",
     // page titles
     'Health': 'Saúde',
     'Progressive Overload Coach': 'Treino de Sobrecarga Progressiva',

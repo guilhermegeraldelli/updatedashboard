@@ -31,7 +31,6 @@ body{ background:var(--vk-bg); color:var(--vk-fg); font-family:'Inter',-apple-sy
 .en-shell{ max-width:760px; gap:var(--vk-space-6); }
 .en-header{ flex-direction:column; align-items:flex-start; justify-content:flex-start; gap:var(--vk-space-4); flex-wrap:wrap; }
 .en-header .vk-date{ margin-top:6px; }
-.en-header .lang-switch-row{ align-self:stretch; } /* back top-left, EN|PT top-right */
 .en-back{ font-family:var(--en-mono); font-size:11px; letter-spacing:.14em; text-transform:uppercase; color:var(--vk-mint); text-decoration:none; border:1px solid var(--vk-border-strong); border-radius:var(--vk-radius-pill); padding:8px 15px; transition:background var(--vk-duration) var(--vk-ease), border-color var(--vk-duration) var(--vk-ease); white-space:nowrap; }
 .en-back:hover{ background:rgba(110,231,183,.08); border-color:rgba(110,231,183,.4); }
 
@@ -236,6 +235,7 @@ body{ background:var(--vk-bg); color:var(--vk-fg); font-family:'Inter',-apple-sy
   .ringFill,.rc-fill,.trendLine,.tickerTrack,.tickerPulse,.statusChip .pulse,.rc-ring::before{ animation:none !important; transition:none !important; }
 }
 </style>
+<link rel="stylesheet" href="pagehead.css?v=1">
 </head>
 <body class="vk-grain">
 
@@ -258,11 +258,11 @@ body{ background:var(--vk-bg); color:var(--vk-fg); font-family:'Inter',-apple-sy
 
 <main class="vk-page">
   <div class="vk-shell en-shell">
-    <header class="vk-header en-header">
-      <a class="en-back" href="index.html">← Liam</a>
-      <div>
-        <h1 class="vk-greeting">Fitness <span class="vk-greeting-name">band</span></h1>
-        <p class="vk-date">recovery · sleep · strain · trends</p>
+    <header class="ph">
+      <a class="ph-back" href="index.html"><span>←</span> Liam</a>
+      <div class="ph-row">
+        <div class="ph-text"><h1 class="ph-title">Fitness Band</h1><p class="ph-sub">recovery · sleep · strain · trends</p></div>
+        <div class="ph-controls"></div>
       </div>
     </header>
 

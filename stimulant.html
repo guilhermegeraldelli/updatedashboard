@@ -133,6 +133,7 @@ body{ background:var(--bg); color:var(--fg); font-family:var(--font-ui),-apple-s
 @media (prefers-reduced-motion:reduce){ .barFill{ transition:none; } }
 </style>
 <link rel="stylesheet" href="skin.css?v=1">
+<link rel="stylesheet" href="pagehead.css?v=1">
 </head>
 <body>
 <main class="page"><div class="shell" id="app"></div></main>
@@ -314,8 +315,8 @@ function render(){
   const results = (q? allDrinks().filter(d=>d.name.toLowerCase().includes(q)) : allDrinks()).slice(0,40);
 
   document.getElementById('app').innerHTML =
-    '<header class="header"><div><h1 class="title">Stimulants</h1><p class="subtitle">caffeine · peak &amp; crash timing</p></div>'
-    +'<a class="backLink" href="index.html">← Liam</a></header>'
+    '<header class="ph"><a class="ph-back" href="index.html"><span>←</span> Liam</a><div class="ph-row"><div class="ph-text"><h1 class="ph-title">Stimulants</h1><p class="ph-sub">caffeine · peak &amp; crash timing</p></div>'
+    +'<div class="ph-controls"></div></div></header>'
 
     // HERO
     +'<section class="card hero"><div class="heroTop">'

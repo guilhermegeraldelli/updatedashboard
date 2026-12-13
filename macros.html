@@ -63,6 +63,7 @@
   .sectionTitle { font-family: var(--font-display); font-weight:600; font-size: var(--text-lg); margin: var(--space-8) 0 0; }
 </style>
 <link rel="stylesheet" href="skin.css?v=1">
+<link rel="stylesheet" href="pagehead.css?v=1">
 </head>
 <body>
 <main class="page grain-overlay">
@@ -191,8 +192,8 @@ function logHtml(){
 }
 
 function headerHtml(){
-  return '<header class="header"><div><h1 class="title">Macros</h1><p class="subtitle">protein · carbs · fat</p></div>'
-    + '<div class="headerControls"><a class="backLink" href="index.html">← Dashboard</a><span id="themeSeg"></span></div></header>';
+  return '<header class="ph"><a class="ph-back" href="index.html"><span>←</span> Liam</a><div class="ph-row"><div class="ph-text"><h1 class="ph-title">Macros</h1><p class="ph-sub">protein · carbs · fat</p></div>'
+    + '<div class="ph-controls"><span id="themeSeg"></span></div></div></header>';
 }
 
 function render(){

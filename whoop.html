@@ -281,6 +281,7 @@ body { background: var(--bg); color: var(--fg); font-family: var(--font-ui), -ap
 
 </style>
 <link rel="stylesheet" href="skin.css?v=1">
+<link rel="stylesheet" href="pagehead.css?v=1">
 </head>
 <body>
 <main class="page grain-overlay">
@@ -697,8 +698,9 @@ function headerHtml(d) {
     ? '<aside class="scoreBadge" aria-label="Liam Score"><div class="scoreNumber">' + d.vitalityScore + '</div>'
       + '<div class="scoreCol"><div class="scoreLabel">Liam Score</div><div class="scoreTier">' + esc(d.vitalityTier) + '</div></div></aside>'
     : '';
-  return '<div class="header"><div class="headerTop"><a class="back" href="index.html"><span class="backArrow">←</span> Liam</a>' + themeSegHtml() + '</div>'
-    + '<div class="titleRow"><div><h1 class="title">Fitness Band</h1><p class="subtitle">Recovery · sleep · strain · HRV</p></div>' + badge + '</div></div>';
+  return '<header class="ph"><a class="ph-back" href="index.html"><span>←</span> Liam</a><div class="ph-row">'
+    + '<div class="ph-text"><h1 class="ph-title">Fitness Band</h1><p class="ph-sub">Recovery · sleep · strain · HRV</p></div>'
+    + '<div class="ph-controls">' + badge + themeSegHtml() + '</div></div></header>';
 }
 
 function sourceTabsHtml() {

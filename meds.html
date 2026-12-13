@@ -103,6 +103,7 @@ body{ background:var(--bg); color:var(--fg); font-family:var(--ui); -webkit-font
 .foot{ text-align:center; font-family:var(--mono); font-size:10px; color:var(--muted); margin-top:24px; opacity:.7; line-height:1.6; }
 @media (prefers-reduced-motion:reduce){ .dust i{animation:none} }
 </style>
+<link rel="stylesheet" href="pagehead.css?v=1">
 </head>
 <body>
 <main class="page"><div class="dust" id="dust"></div><div class="shell" id="app"></div></main>
@@ -230,7 +231,7 @@ function render(){
     : '<div class="card"><div class="empty">No doses logged today. Tap a med above (now or back-dated) and you’ll see exactly when it peaks, comes down, and wears off.</div></div>';
 
   document.getElementById('app').innerHTML=
-    '<div class="top"><div><h1 class="htitle">Your <em>meds</em></h1><p class="hsub">onset · peak · comedown · clearance</p></div><a class="backLink" href="peak.html">← Peak</a></div>'
+    '<header class="ph"><a class="ph-back" href="peak.html"><span>←</span> Peak</a><div class="ph-row"><div class="ph-text"><h1 class="ph-title">Your <em>meds</em></h1><p class="ph-sub">onset · peak · comedown · clearance</p></div><div class="ph-controls"></div></div></header>'
     +'<div class="card"><div class="hero"><div class="heroV">'+(board>0?'+'+board:'0')+'<small> focus on board</small></div><div class="heroR">'+logs.length+' dose'+(logs.length===1?'':'s')+' today</div></div></div>'
     + logCard + doseCard
     +'<p class="foot">Estimated from population pharmacokinetics + your profile — informational only, never dosing advice. Shares data with your Peak tracker.</p>';

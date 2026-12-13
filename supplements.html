@@ -343,6 +343,7 @@ select.tunerInput { padding-right: 26px; background-image: linear-gradient(45deg
 
 </style>
 <link rel="stylesheet" href="skin.css?v=1">
+<link rel="stylesheet" href="pagehead.css?v=1">
 </head>
 <body>
 <main class="page grain-overlay">
@@ -738,15 +739,14 @@ function headerHtml() {
   const d = new Date();
   const dayLabel = DOW[d.getDay()] + ', ' + MON[d.getMonth()] + ' ' + d.getDate();
   return ''
-    + '<header class="header"><div class="headerLeft">'
-    +   '<a class="back" href="index.html"><span class="backArrow">←</span> Liam</a>'
-    +   '<span class="dayPill">' + dayLabel + '</span>'
-    +   '<h1 class="title">Supplements</h1>'
-    +   '<p class="subtitle">Daily stack · resets at 6 AM</p>'
+    + '<header class="ph"><a class="ph-back" href="index.html"><span>←</span> Liam</a><div class="ph-row"><div class="ph-text">'
+    +   '<h1 class="ph-title">Supplements</h1>'
+    +   '<p class="ph-sub">Daily stack · resets at 6 AM</p>'
+    +   '<div class="ph-extra"><span class="dayPill">' + dayLabel + '</span></div>'
     + '</div>'
-    + '<div class="headerRight"><div class="themeSeg" role="radiogroup" aria-label="Theme">'
+    + '<div class="ph-controls"><div class="themeSeg" role="radiogroup" aria-label="Theme">'
     +   THEMES.map(t => '<button type="button" class="themeBtn ' + (t.key === currentTheme ? 'themeBtnActive' : '') + '" data-action="theme" data-theme="' + t.key + '"><span class="themeSwatch" style="background:' + t.swatch + '"></span>' + t.label + '</button>').join('')
-    + '</div></div></header>';
+    + '</div></div></div></header>';
 }
 
 /* ---- Hero ---- */
