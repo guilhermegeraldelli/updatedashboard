@@ -4,6 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="theme-color" content="#000000" />
+<script src="bg.js?v=1"></script>
 <title>Dashboard</title>
 <link rel="manifest" href="manifest.webmanifest" />
 <link rel="icon" type="image/svg+xml" href="icon.svg" />
@@ -17,10 +18,8 @@
 -->
 <style>
   *{box-sizing:border-box}
-  html,body{margin:0;height:100%;background:#000;color:#fff;font-family:Inter,system-ui,sans-serif}
+  html,body{margin:0;height:100%;color:#fff;color-scheme:dark;font-family:Inter,system-ui,sans-serif}
   body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
-  .atmos{position:fixed;inset:0;z-index:0;pointer-events:none;
-    background:radial-gradient(ellipse 70% 40% at 50% -4%,rgba(110,231,183,.14),transparent 60%),linear-gradient(180deg,#07140e 0%,#030806 40%,#000 100%)}
   .gp-top{position:relative;z-index:1;flex:none;width:100%;max-width:1160px;margin:0 auto;padding:22px 18px 12px}
   .gp-top .ph{margin:0 0 14px;gap:10px}
   .gp-top .ph-title{font-size:34px}
@@ -30,8 +29,8 @@
     transition:color .2s,background .2s}
   .gp-tab:hover{color:rgba(255,255,255,.8)}
   .gp-tab.on{background:#6EE7B7;color:#04130c;font-weight:600}
-  .gp-frame{position:relative;z-index:1;flex:1;min-height:0;border-top:1px solid rgba(255,255,255,.06)}
-  .gp-frame iframe{display:block;width:100%;height:100%;border:0;background:#000}
+  .gp-frame{position:relative;z-index:1;flex:1;min-height:0}
+  .gp-frame iframe{display:block;width:100%;height:100%;border:0;background:transparent;color-scheme:dark}
   @media (max-width:560px){
     .gp-top{padding:16px 14px 10px}
     .gp-top .ph-title{font-size:28px}
@@ -42,7 +41,6 @@
 </style>
 </head>
 <body>
-<div class="atmos" aria-hidden="true"></div>
 <div class="gp-top">
   <header class="ph">
     <a class="ph-back" href="index.html"><span>←</span> Liam</a>
@@ -53,7 +51,7 @@
   </header>
   <nav class="gp-tabs" id="gpTabs" role="tablist"></nav>
 </div>
-<div class="gp-frame"><iframe id="gpFrame" title="App"></iframe></div>
+<div class="gp-frame"><iframe id="gpFrame" title="App" allowtransparency="true"></iframe></div>
 <script>
 (function(){
   var GROUPS = {
@@ -86,7 +84,7 @@
   frame.addEventListener('load', function(){
     try {
       var d = frame.contentDocument; if (!d) return;
-      var st = d.createElement('style'); st.textContent = HIDE; d.head.appendChild(st);
+      var st = d.createElement('style'); st.textContent = HIDE + (window.DASH_BG_FRAME_CSS || ''); d.head.appendChild(st);
       d.addEventListener('click', function(e){
         var a = e.target.closest && e.target.closest('a[href]'); if (!a) return;
         var h = a.getAttribute('href') || '';

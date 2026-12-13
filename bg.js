@@ -1,0 +1,67 @@
+/* Shared animated backdrop: the mint aurora at the top and the drifting
+   particle field from the old dashboard (vitality.js).
+   - Opened on its own, a page gets the backdrop behind its content.
+   - Opened inside group.html (a frame), the page turns see-through and the
+     group page draws the one backdrop for the whole screen, so the design
+     carries on from the header to the bottom with no seam.
+   Usage: <script src="bg.js?v=1"></script> in <head>, as early as possible. */
+(function () {
+  if (window.__dashBg) return; window.__dashBg = true;
+  var framed = false;
+  try { framed = window.self !== window.top; } catch (e) { framed = true; }
+
+  // each page's own older backdrop layers, replaced by this one
+  var OWN = '.vk-atmosphere,.vk-mountains,.vk-particles,body>.atmos,body>canvas#snow';
+  // and the page-level fills/washes that would cover it
+  var CLEAR = 'html:root body::before{display:none!important}html:root .vk-page,html:root main.page,html:root .page.grain-overlay{background:transparent!important}html:root .grain-overlay::after,html:root body.vk-grain::after,html:root main.page::before,html:root .vk-page::before{display:none!important}';
+  var FRAME_CSS = 'html:root{color-scheme:dark!important}html:root,html:root body{background:transparent!important;background-color:transparent!important}'
+    + OWN + '{display:none!important}' + CLEAR;
+  var TOP_CSS = 'html:root{background:#000!important}html:root body{background:transparent!important}'
+    + OWN + '{display:none!important}' + CLEAR
+    + '.bg-atmos{position:fixed;inset:0;z-index:-2;pointer-events:none;background:'
+    + 'radial-gradient(ellipse 70% 42% at 50% -4%,rgba(110,231,183,.15),transparent 62%),'
+    + 'radial-gradient(ellipse 120% 80% at 50% 100%,rgba(110,231,183,.07),rgba(0,0,0,.96) 74%),#000}'
+    + '.bg-snow{position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.9}'
+    + '@media (prefers-reduced-motion:reduce){.bg-snow{display:none}}';
+  window.DASH_BG_FRAME_CSS = FRAME_CSS;
+
+  var st = document.createElement('style');
+  st.id = 'dash-bg';
+  st.textContent = framed ? FRAME_CSS : TOP_CSS;
+  (document.head || document.documentElement).appendChild(st);
+  if (framed) return;
+
+  var RGB = '167,243,208';
+  function mount() {
+    if (document.querySelector('.bg-atmos')) return;
+    var atmos = document.createElement('div'); atmos.className = 'bg-atmos'; atmos.setAttribute('aria-hidden', 'true');
+    var cv = document.createElement('canvas'); cv.className = 'bg-snow'; cv.setAttribute('aria-hidden', 'true');
+    document.body.insertBefore(cv, document.body.firstChild);
+    document.body.insertBefore(atmos, cv);
+    if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var ctx = cv.getContext('2d'), W, H, parts, dpr = Math.min(window.devicePixelRatio || 1, 2);
+    function mk() { return { x: Math.random() * W, y: Math.random() * H, r: Math.random() * 1.4 + 0.4, s: Math.random() * 0.3 + 0.06, d: Math.random() * 0.3 - 0.15, o: Math.random() * 0.4 + 0.1 }; }
+    function size() {
+      W = innerWidth; H = innerHeight;
+      cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + 'px'; cv.style.height = H + 'px';
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      parts = Array.from({ length: W < 600 ? 40 : 60 }, mk);
+    }
+    function frame() {
+      if (!document.hidden) {
+        ctx.clearRect(0, 0, W, H);
+        for (var i = 0; i < parts.length; i++) {
+          var p = parts[i];
+          p.y -= p.s; p.x += p.d;
+          if (p.y < -2) { p.y = H + 2; p.x = Math.random() * W; }
+          if (p.x < -2) p.x = W; if (p.x > W + 2) p.x = 0;
+          ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.283);
+          ctx.fillStyle = 'rgba(' + RGB + ',' + p.o + ')'; ctx.fill();
+        }
+      }
+      requestAnimationFrame(frame);
+    }
+    size(); addEventListener('resize', size); frame();
+  }
+  if (document.body) mount(); else document.addEventListener('DOMContentLoaded', mount);
+})();
