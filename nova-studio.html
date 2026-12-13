@@ -52,6 +52,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 .copyall:hover{transform:translateY(-1px) scale(1.04)}
 
 main{max-width:1120px;margin:0 auto;padding:26px 18px 90px}
+.ph-wrap{max-width:1120px;margin:0 auto;padding:32px 18px 0}
+.ph-wrap .ph{margin-bottom:20px}
 h1,h2{font-family:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;font-style:italic;font-weight:400;letter-spacing:-.01em}
 h1{font-size:34px;margin:6px 0 2px}
 h2{font-size:28px;margin:54px 0 2px}
@@ -193,12 +195,23 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .cb-send:disabled{opacity:.5;cursor:default}
 @media (prefers-reduced-motion: reduce){.cb *,.cb *::before,.cb *::after{animation:none!important}}
 </style>
+<link rel="stylesheet" href="pagehead.css?v=1">
 </head>
 <body>
 
+<!-- ======================= PAGE HEADER (pagehead.css, same as every page) ======================= -->
+<div class="ph-wrap">
+  <header class="ph">
+    <a class="ph-back" href="index.html"><span>←</span> Liam</a>
+    <div class="ph-row">
+      <div class="ph-text"><h1 class="ph-title">Nova Studio</h1><p class="ph-sub">Glass avatar · chat box lab · cozy loader</p></div>
+      <div class="ph-controls"></div>
+    </div>
+  </header>
+</div>
+
 <!-- ======================= STICKY TAB BAR ======================= -->
 <nav class="bar">
-  <a class="back" href="index.html">← Dashboard</a>
   <div class="tabs" role="tablist">
     <button class="tab" role="tab" data-tab="avatar" aria-selected="true">Avatar + Animations</button>
     <button class="tab" role="tab" data-tab="chat" aria-selected="false">Chat Box Lab</button>
@@ -315,7 +328,7 @@ function showTab(id) {
   document.querySelectorAll('.tab').forEach(t => t.setAttribute('aria-selected', String(t.dataset.tab === id)));
   TAB_IDS.forEach(t => { $('#' + t).hidden = t !== id; });
   $(id === 'chat' ? '#novaDock' : '#novaHome').appendChild($('#novaStage')); // the WebGL canvas survives the move
-  history.replaceState(null, '', '#' + id);
+  history.replaceState(null, '', '#tab-' + id);   // "#tab-…" matches no element id, so the browser never jumps down to the section
 }
 document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => showTab(t.dataset.tab)));
 // "Copy everything": read the original file (so a translated page still copies the real source);
@@ -1076,7 +1089,7 @@ renderLoader();
    8. START
    ===================================================================== */
 setPalette(...PALETTES[0].slice(1));
-showTab(location.hash.slice(1));
+showTab(location.hash.replace(/^#(tab-)?/, ''));   // accepts #tab-chat and older #chat links
 resize();
 requestAnimationFrame(frame);
 setTimeout(() => setExpression('happy', 1.6), 700);   // say hi

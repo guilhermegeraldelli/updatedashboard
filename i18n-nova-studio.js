@@ -3,7 +3,7 @@
 (function () {
   (window.DASH_I18N = window.DASH_I18N || []).push({
     exact: {
-      'Nova Studio': 'Nova Studio',
+      'Nova Studio': 'Nova Studio', 'Glass avatar · chat box lab · cozy loader': 'Avatar de vidro · lab de chat · loader aconchegante',
       // tab bar
       '← Dashboard': '← Painel', 'Avatar + Animations': 'Avatar + Animações', 'Chat Box Lab': 'Lab de Chat',
       'Cozy Loader': 'Loader Aconchegante', 'Copy everything': 'Copiar tudo',
