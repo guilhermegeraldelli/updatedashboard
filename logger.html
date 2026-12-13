@@ -156,13 +156,16 @@
   .pill.partial{background:rgba(245,158,11,.14);border-color:var(--amber);color:var(--fg)}
   .pill.partial .pillIdx,.pill.partial .pillStatus,.pill.partial .pillUnit{color:var(--amber)}
   /* warm-up sets: tap the set number to switch warm-up <-> working */
-  .pillIdx.pillIdxBtn{background:none;border:0;padding:0;cursor:pointer;text-align:left;-webkit-tap-highlight-color:transparent}
+  .pillIdx.pillIdxBtn{width:auto;min-width:20px;display:inline-flex;align-items:center;gap:5px;background:none;border:0;padding:4px 6px 4px 0;margin:-4px 0;
+    cursor:pointer;text-align:left;color:var(--muted);font:inherit;font-family:var(--serif);font-style:italic;font-size:16px;-webkit-tap-highlight-color:transparent}
+  .pillFlame{width:13px;height:13px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;opacity:.45;transition:opacity .2s}
+  .pillIdxBtn:hover .pillFlame{opacity:.9}
+  .pill.warmup .pillFlame{opacity:1;fill:rgba(125,211,252,.25)}
   .pill.warmup{border-style:dashed;border-color:rgba(125,211,252,.45);background:rgba(125,211,252,.04)}
   .pill.warmup .pillIdx{font-family:var(--mono);font-style:normal;font-size:12px;font-weight:700;color:#7DD3FC}
   .pill.warmup.warm{background:rgba(125,211,252,.14);border-style:solid;border-color:#7DD3FC}
   .pill.warmup.warm .pillStatus{color:#7DD3FC}
   .pill .pillDrop{background:none;border:0;color:var(--muted);cursor:pointer;font-size:15px;padding:4px 6px}
-  .chip.chipWarm{color:#7DD3FC;border-color:rgba(125,211,252,.35)}
   .pill.failed{background:rgba(224,118,123,.12);border-color:var(--rose);color:var(--fg)}
   .pill.failed .pillIdx,.pill.failed .pillStatus{color:var(--rose)}
   .pill.failed .pillValue{text-decoration:line-through;color:var(--muted-strong)}
@@ -1283,7 +1286,6 @@
         '<button class="chip" data-act="swap">' + SVG(ICON.swap) + 'swap</button>' +
         '<button class="chip" data-act="history">' + SVG(ICON.history) + 'history</button>' +
         '<button class="chip" data-act="tune">' + SVG(ICON.tune) + 'tune</button>' +
-        '<button class="chip chipWarm" data-act="warm" title="Add a warm-up set">+ warm-up</button>' +
         '<button class="' + starCls + '" data-act="star" aria-label="Progressive overload"' + (anyLogged ? ' disabled' : '') + '>' +
           '<span class="starDots" aria-hidden><span class="starDot"></span><span class="starDot"></span></span>' +
           '<span class="starGlyph" aria-hidden>&#9733;</span>' +
@@ -1301,12 +1303,6 @@
     el.querySelector('[data-act="swap"]').onclick = () => openSwap(lift);
     el.querySelector('[data-act="history"]').onclick = () => openOverload(lift);
     el.querySelector('[data-act="tune"]').onclick = () => openTune(lift);
-    el.querySelector('[data-act="warm"]').onclick = () => {
-      const n = lift.sets.filter(isWarm).length;
-      if (n >= 5) return;
-      lift.sets.splice(n, 0, blankWarm());   // after the other warm-ups, before the working sets
-      saveLog(); render();
-    };
     const starBtn = el.querySelector('[data-act="star"]');
     starBtn.onclick = () => { if (anyLogged) return; openOverloadCard(lift); };
     return el;
@@ -1325,7 +1321,7 @@
     const row = document.createElement('div');
     row.className = 'pill ' + kind + (warm ? ' warmup' : '');
     row.innerHTML =
-      '<button type="button" class="pillIdx pillIdxBtn" title="' + (warm ? 'Warm-up set: tap to make it a working set' : 'Working set: tap to make it a warm-up') + '">' + roman + '</button>' +
+      '<button type="button" class="pillIdx pillIdxBtn" title="' + (warm ? 'Warm-up set: tap to make it a working set' : 'Tap to make this a warm-up set') + '">' + roman + '<svg class="pillFlame" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2.2 1-3.6 2.2-4.8.2 1.6 1 2.6 2 3 .2-2.9-.6-5.6.8-8.2z"/></svg></button>' +
       '<span class="pillValue">' +
         '<input class="pillInput" type="text" inputmode="decimal" value="' + wDisp(w) + '" aria-label="weight">' +
         '<span class="pillUnit">' + unit + '</span>' +
@@ -1342,10 +1338,19 @@
     const group = row.querySelector('.pillGroup');
     row.querySelector('.pillIdxBtn').onclick = () => {
       // switch warm-up <-> working; warm-ups stay grouped at the top
+      // the number of working sets stays at the lift's target: a set made a warm-up
+      // is replaced by a fresh working set, and making it working again drops that spare
       const at = lift.sets.indexOf(set); if (at < 0) return;
+      if (!warm && lift.sets.filter(isWarm).length >= 5) return;
       lift.sets.splice(at, 1);
-      if (warm){ delete set.warmup; lift.sets.splice(lift.sets.filter(isWarm).length, 0, set); }
-      else { set.warmup = true; lift.sets.splice(lift.sets.filter(isWarm).length, 0, set); }
+      if (warm) delete set.warmup; else set.warmup = true;
+      lift.sets.splice(lift.sets.filter(isWarm).length, 0, set);
+      const work = workSets(lift);
+      if (work.length < lift.targetSets) lift.sets.push({ weight:null, reps:null, done:false, failed:false });
+      else if (work.length > lift.targetSets){
+        const spare = work.slice().reverse().find(x => x !== set && !x.done && !x.failed);
+        if (spare) lift.sets.splice(lift.sets.indexOf(spare), 1);
+      }
       saveLog(); render();
     };
     const commit = () => {
