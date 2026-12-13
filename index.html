@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<script src="bg.js?v=3"></script>
+<script src="bg.js?v=4"></script>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <link rel="manifest" href="manifest.webmanifest" />
@@ -258,7 +258,7 @@ html:has(.overlay), html:has(.overlay) body { overflow:hidden; overscroll-behavi
  * once for a seamless loop. Pauses on hover; honours reduced-motion.
  * ============================================================ */
 .ticker { position: relative; display:flex; align-items:stretch; gap: 0; margin: calc(var(--space-2) * -1) 0 var(--space-8); border: 1px solid var(--border); border-radius: var(--radius-pill); background: linear-gradient(180deg, var(--surface-2), var(--surface)); box-shadow: var(--card-shadow); overflow: hidden; }
-.ticker:hover .tickerTrack { animation-play-state: paused; }
+@media (hover: hover) { .ticker:hover .tickerTrack { animation-play-state: paused; } }
 .tickerLead { display:flex; align-items:center; gap: 9px; flex-shrink:0; padding: 0 var(--space-4) 0 var(--space-5); font-family: var(--font-mono); font-size: 11px; font-weight: 600; letter-spacing: 0.22em; text-transform: uppercase; color: var(--muted-strong); border-right: 1px solid var(--border); position: relative; z-index:2; background: linear-gradient(180deg, var(--surface-2), var(--surface)); }
 .tickerPulse { width: 7px; height: 7px; border-radius: 50%; background: var(--pos); box-shadow: 0 0 0 0 var(--pos); animation: tickerPulse 2.4s var(--ease) infinite; flex-shrink:0; }
 @keyframes tickerPulse { 0% { box-shadow: 0 0 0 0 var(--pos-line); } 70% { box-shadow: 0 0 0 7px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
@@ -275,7 +275,7 @@ html:has(.overlay), html:has(.overlay) body { overflow:hidden; overscroll-behavi
 .tickerItem[data-tone="watch"] { color: var(--warn); }
 .tickerItem[data-tone="low"] { color: var(--neg); }
 .tickerItem[data-tone="muted"] { color: var(--muted); }
-@media (prefers-reduced-motion: reduce) { .tickerTrack { animation: none; } .tickerViewport { overflow-x: auto; } }
+/* the live strip always scrolls like a carousel, phones included */
 
 /* How-to steps (Apple Watch manual-copy guide inside the vitals modal) */
 .howto { margin: var(--space-4) 0 var(--space-2); padding: var(--space-4); border: 1px solid var(--brand-line); background: var(--brand-soft); border-radius: var(--radius-md); }
@@ -722,8 +722,8 @@ function tickerHtml(){
   const items = tickerMetrics();
   if (!items.length){
     return '<div class="ticker"><div class="tickerLead"><span class="tickerPulse"></span>' + esc(brandName()) + ' · Live</div>'
-      + '<div class="tickerViewport"><div class="tickerTrack" style="animation:none;padding-left:var(--space-5)">'
-      + '<span class="tickerItem" style="border:0"><span class="tiLabel">No data yet — add vitals to go live</span></span>'
+      + '<div class="tickerViewport"><div class="tickerTrack" style="animation-duration:22s">'
+      + ('<span class="tickerItem" style="border:0"><span class="tiLabel">No data yet — add vitals to go live</span></span>').repeat(4)
       + '</div></div></div>';
   }
   const chip = (m, i) => '<span class="tickerItem" data-tone="' + m.tone + '">'

@@ -28,8 +28,7 @@
     + '.bg-atmos{position:fixed;inset:0;z-index:-2;pointer-events:none;background:'
     + 'radial-gradient(ellipse 70% 42% at 50% -4%,rgba(110,231,183,.15),transparent 62%),'
     + 'radial-gradient(ellipse 120% 80% at 50% 100%,rgba(110,231,183,.07),rgba(0,0,0,.96) 74%),#000}'
-    + '.bg-snow{position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.9}'
-    + '@media (prefers-reduced-motion:reduce){.bg-snow{display:none}}';
+    + '.bg-snow{position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.9}';
   window.DASH_BG_FRAME_CSS = FRAME_CSS;
 
   var st = document.createElement('style');
@@ -65,14 +64,19 @@
     var cv = document.createElement('canvas'); cv.className = 'bg-snow'; cv.setAttribute('aria-hidden', 'true');
     document.body.insertBefore(cv, document.body.firstChild);
     document.body.insertBefore(atmos, cv);
-    if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    var ctx = cv.getContext('2d'), W, H, parts, dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var ctx = cv.getContext('2d'), W, H, parts, oldH, dpr = Math.min(window.devicePixelRatio || 1, 2);
     function mk() { return { x: Math.random() * W, y: Math.random() * H, r: Math.random() * 1.4 + 0.4, s: Math.random() * 0.3 + 0.06, d: Math.random() * 0.3 - 0.15, o: Math.random() * 0.4 + 0.1 }; }
     function size() {
       W = innerWidth; H = innerHeight;
       cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + 'px'; cv.style.height = H + 'px';
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      parts = Array.from({ length: W < 600 ? 40 : 60 }, mk);
+      // Phones fire resize whenever the address bar slides in or out while you
+      // scroll: keep the particles (just stretch them to the new height) so they
+      // keep drifting instead of being re-scattered every time.
+      var n = W < 600 ? 40 : 60;
+      if (!parts || parts.length !== n) parts = Array.from({ length: n }, mk);
+      else if (oldH && oldH !== H) parts.forEach(function (p) { p.y = p.y * H / oldH; });
+      oldH = H;
     }
     function frame() {
       if (!document.hidden) {
