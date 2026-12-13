@@ -453,7 +453,7 @@ async function syncWhoop(){
     const j = await r.json();
     whoopStatus = { connected: !!j.connected, checked: true };
     if (j.connected) {
-      health = { source: 'whoop', connected: true, ts: j.ts || Date.now(), recovery: j.recovery, sleepHours: j.sleepHours, sleepPerf: j.sleepPerf, sleepTargetHours: j.sleepTargetHours || 8, hrv: j.hrv, rhr: j.rhr, strain: j.strain };
+      health = { source: 'whoop', connected: true, ts: j.ts || Date.now(), recovery: j.recovery, sleepHours: j.sleepHours, sleepPerf: j.sleepPerf, sleepTargetHours: j.sleepTargetHours || 8, hrv: j.hrv, rhr: j.rhr, strain: j.strain, steps: j.steps, stepsAvg7: j.stepsAvg7 };
       saveHealth(health);
     } else if (health && health.source === 'whoop') {
       clearHealth(); health = null; // token expired/disconnected — drop stale Whoop data
@@ -605,6 +605,7 @@ function vitalsTileHtml(){
     + (h.bedtime && h.wakeTime ? row('In bed', formatClock(h.bedtime) + ' <em>→</em> ' + formatClock(h.wakeTime)) : '')
     + row('HRV', h.hrv != null ? Math.round(h.hrv) + '<em>ms</em>' : '—')
     + row('Resting HR', h.rhr != null ? Math.round(h.rhr) + '<em>bpm</em>' : '—')
+    + (h.steps != null ? row('Steps', fmtNum(h.steps) + (h.stepsAvg7 != null ? '<em>avg ' + fmtNum(h.stepsAvg7) + '</em>' : '')) : '')
     + '</div>';
   return '<section class="vitals">'
     + '<div class="vitalsHead"><span class="vitalsEyebrow">Today’s vitals</span>'
@@ -617,11 +618,26 @@ function vitalsTileHtml(){
 /* ---- Live stats read from each app's own localStorage (defensive; tagline if unavailable) ---- */
 function lsGet(key){ try { const r = localStorage.getItem(key); return r ? JSON.parse(r) : null; } catch(e){ return null; } }
 function fmtNum(n){ return Math.round(n).toLocaleString('en-US'); }
+/* Net worth shows in EUR. Finance stores amounts in CHF; the CHF->EUR rate comes
+   from the same free source Finance uses, cached for a day on this device. */
+const FX_KEY = 'dash_fx_v1';
+function chfToEur(){ const c = lsGet(FX_KEY); return c && c.eur ? c.eur : 1.07; }
+function eurNet(chf){ return '€' + fmtNum(chf * chfToEur()); }
+(function refreshFx(){
+  const c = lsGet(FX_KEY);
+  if (c && c.eur && Date.now() - (c.ts || 0) < 864e5) return;
+  fetch('https://open.er-api.com/v6/latest/CHF').then(r => r.json()).then(d => {
+    const eur = d && d.rates && d.rates.EUR;
+    if (!eur) return;
+    try { localStorage.setItem(FX_KEY, JSON.stringify({ eur, ts: Date.now() })); } catch(e){}
+    if (typeof render === 'function') render();
+  }).catch(() => {});
+})();
 function localDateKey(d){ d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
 function activeDateKey(){ const d = new Date(); if (d.getHours() < 6) d.setDate(d.getDate() - 1); return localDateKey(d); }
 function statFor(file){
   try {
-    if (file === 'finance.html') { const s = lsGet('finance_standalone_v1'); if (s && Array.isArray(s.accounts) && s.accounts.length) { const nw = s.accounts.reduce((a,x)=>a+(Number(x.amountCHF)||0),0); return { value: 'CHF ' + fmtNum(nw), label: 'net worth' }; } }
+    if (file === 'finance.html') { const s = lsGet('finance_standalone_v1'); if (s && Array.isArray(s.accounts) && s.accounts.length) { const nw = s.accounts.reduce((a,x)=>a+(Number(x.amountCHF)||0),0); return { value: eurNet(nw), label: 'net worth' }; } }
     else if (file === 'supplements.html') { const s = lsGet('supplements_standalone_v1'); if (s && Array.isArray(s.items) && s.items.length) { const tk = (s.taken && s.taken[activeDateKey()]) || {}; const n = s.items.filter(i => tk[i.id]).length; return { value: n + '/' + s.items.length, label: 'taken today' }; } }
     else if (file === 'enhancers.html') { const s = lsGet('supplements_standalone_v1'); if (s && Array.isArray(s.items) && s.items.length) { const tk = (s.taken && s.taken[activeDateKey()]) || {}; const n = s.items.filter(i => tk[i.id]).length; return { value: n + '/' + s.items.length, label: 'supplements today' }; } const c = lsGet('stimulant_standalone_v1'); if (c && Array.isArray(c.logs)) { const k = localDateKey(); const mg = c.logs.filter(l => l && localDateKey(new Date(l.t)) === k).reduce((a,l)=>a+(Number(l.mg)||0),0); if (mg>0) return { value: mg + ' mg', label: 'caffeine today' }; } }
     else if (file === 'water.html') { const s = lsGet('water_standalone_v1'); if (s && s.logs) { const n = s.logs[localDateKey()] || 0; return { value: String(n), label: (n === 1 ? 'drink' : 'drinks') + ' today' }; } }
@@ -708,10 +724,11 @@ function tickerMetrics(){
     if (h.strain != null) add('STR', (Math.round(h.strain * 10) / 10).toFixed(1), '', 'brand');
     if (h.hrv != null) add('HRV', Math.round(h.hrv), 'ms', 'good');
     if (h.rhr != null) add('RHR', Math.round(h.rhr), 'bpm', 'brand');
+    if (h.steps != null) add('STP', fmtNum(h.steps), '', h.stepsAvg7 != null && h.steps >= h.stepsAvg7 ? 'good' : 'brand');
   }
   try {
     const fin = lsGet('finance_standalone_v1');
-    if (fin && Array.isArray(fin.accounts) && fin.accounts.length){ const nw = fin.accounts.reduce((a,x)=>a+(Number(x.amountCHF)||0),0); add('NET', 'CHF ' + fmtNum(nw), '', 'good'); }
+    if (fin && Array.isArray(fin.accounts) && fin.accounts.length){ const nw = fin.accounts.reduce((a,x)=>a+(Number(x.amountCHF)||0),0); add('NET', eurNet(nw), '', 'good'); }
     const wat = lsGet('water_standalone_v1');
     if (wat && wat.logs){ const n = wat.logs[localDateKey()] || 0; add('H2O', String(n), n === 1 ? 'drink' : 'drinks', 'brand'); }
     const sup = lsGet('supplements_standalone_v1');
@@ -1102,7 +1119,7 @@ applyTheme(currentTheme);
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="db.js?v=19"></script>
+<script src="db.js?v=20"></script>
 <script src="brand.js?v=16"></script>
 <script>
 (function(){

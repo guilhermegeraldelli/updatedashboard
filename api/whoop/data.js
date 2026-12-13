@@ -114,6 +114,15 @@ module.exports = async (req, res) => {
   const sleepPerf = pick(slp, ['score.sleep_performance_percentage', 'sleep_performance_percentage']);
   const sleepHours = asleepHours(slp);
   const strain = pick(cyc, ['score.strain', 'strain']);
+  // Steps (WHOOP added step_count to cycles in Sept 2026): today = the current
+  // cycle so far; null when the strap wasn't worn.
+  const stepsOf = (c) => { const v = pick(c, ['step_count', 'score.step_count']); return v != null ? Math.round(v) : null; };
+  const steps = stepsOf(cyc);
+  const stepsWeek = cycs.map(c => {
+    const start = pick(c, ['start']);
+    return { day: start ? new Date(start).toLocaleDateString('en-US', { weekday: 'short' }) : '', steps: stepsOf(c) };
+  }).filter(x => x.steps != null).reverse();
+  const stepsAvg7 = stepsWeek.length ? Math.round(stepsWeek.reduce((a, x) => a + x.steps, 0) / stepsWeek.length) : null;
 
   // History (oldest → newest) for the standalone's trend + sleep-debt views.
   const recoveryTrend = recs.map(r => pick(r, ['score.recovery_score', 'recovery_score'])).filter(v => v != null).reverse();
@@ -138,6 +147,7 @@ module.exports = async (req, res) => {
     recoveryTrend,
     sleepDebt7d,
     strainWeeklyAvg,
+    steps, stepsAvg7, stepsWeek,
   };
   // If WHOOP returned nothing at all (e.g. a brief outage), serve the last good numbers.
   const empty = !recs.length && !slps.length && !cycs.length;

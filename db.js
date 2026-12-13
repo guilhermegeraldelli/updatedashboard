@@ -60,6 +60,7 @@ window.PatronDB = (function () {
       || k.indexOf('po_supabase') === 0
       || k === TS_KEY || k === PH_KEY || k === BASE_KEY
       || k === 'patron_theme'                   // theme is a per-device preference
+      || k === 'dash_fx_v1'                     // exchange-rate cache, per device
       || k === 'peak_schedule_v1'               // schedule is regenerated from the file (seed) — never sync stale tasks
       || k === 'po_sched_purged'                // per-device flag for the one-time cloud schedule purge
       || k.indexOf('patron_hydrated_') === 0

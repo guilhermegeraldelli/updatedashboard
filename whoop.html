@@ -210,8 +210,8 @@ body { background: var(--bg); color: var(--fg); font-family: var(--font-ui), -ap
 .trendDotLast { fill: var(--brand); filter: drop-shadow(0 0 5px var(--brand)); }
 
 /* Stat grid */
-.grid { display:grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-3); }
-@media (max-width: 880px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.grid { display:grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--space-3); }
+@media (max-width: 880px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .grid > .stat:last-child:nth-child(odd) { grid-column: span 2; } }
 .stat { display:flex; flex-direction:column; gap: var(--space-2); padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--card-shadow); transition: border-color var(--duration) var(--ease), background var(--duration) var(--ease), transform var(--duration) var(--ease); }
 .stat:hover { border-color: var(--border-strong); background: var(--surface-2); transform: translateY(-1px); }
 .statLabel { font-family: var(--font-mono); font-size: var(--text-xs); font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: var(--muted-strong); }
@@ -383,6 +383,12 @@ function buildItems(d) {
     const tone = delta != null && delta > 2 ? 'watch' : 'good';
     items.push({ symbol: 'STR', value: d.strain.toFixed(1), unit: '', spark: [baseline, d.strain], delta, deltaUnit: '', tone });
   }
+  if (d.steps != null) {
+    const wk = (d.stepsWeek || []).map(x => x.steps);
+    const delta = d.stepsAvg7 != null ? Math.round(d.steps - d.stepsAvg7) : null;
+    const k = d.steps >= 10000 ? (Math.round(d.steps / 100) / 10) + 'k' : Math.round(d.steps).toLocaleString('en-US');
+    items.push({ symbol: 'STP', value: k, unit: '', spark: wk.length >= 2 ? wk : [d.stepsAvg7 != null ? d.stepsAvg7 : d.steps, d.steps], delta, deltaUnit: '', tone: delta != null && delta >= 0 ? 'good' : 'watch' });
+  }
   if (d.sleepDebt7d.length > 0) {
     const debtH = d.sleepDebt7d.reduce((a, n) => a + (n.hours - d.sleepTargetHours), 0);
     const debtRounded = Math.round(debtH * 10) / 10;
@@ -496,6 +502,9 @@ function statGridHtml(d) {
     + statHtml('RHR', d.rhr != null ? String(Math.round(d.rhr)) : '—', 'bpm', 'resting',
         rhrDelta != null ? (rhrDelta <= 0 ? '↓ ' + rhrDelta + ' bpm' : '↑ +' + rhrDelta + ' bpm') : null,
         rhrDelta != null && rhrDelta <= 0 ? 'good' : 'watch')
+    + statHtml('Steps', d.steps != null ? Math.round(d.steps).toLocaleString('en-US') : '—', '', 'today so far',
+        d.stepsAvg7 != null ? 'wk avg ' + Math.round(d.stepsAvg7).toLocaleString('en-US') : null,
+        d.steps != null && d.stepsAvg7 != null && d.steps >= d.stepsAvg7 ? 'good' : 'neutral')
     + '</div>';
 }
 
@@ -661,6 +670,9 @@ function buildLiveData(j) {
     hrvAnomalous: false,
     recoveryTrend: trend,
     sleepDebt7d: Array.isArray(j.sleepDebt7d) ? j.sleepDebt7d : [],
+    steps: j.steps != null ? j.steps : null,
+    stepsAvg7: j.stepsAvg7 != null ? j.stepsAvg7 : null,
+    stepsWeek: Array.isArray(j.stepsWeek) ? j.stepsWeek : [],
     sleepTargetHours: j.sleepTargetHours || 8,
     vitalityScore: null, vitalityTier: '',
     lastSyncedMinutes: 0,
@@ -860,7 +872,7 @@ applyTheme(currentTheme);
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="db.js?v=19"></script>
+<script src="db.js?v=20"></script>
 <script src="brand.js?v=16"></script>
 </body>
 </html>

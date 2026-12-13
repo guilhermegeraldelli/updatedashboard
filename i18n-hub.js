@@ -34,7 +34,7 @@
       'Today’s vitals': 'Sinais vitais de hoje', 'No vitals yet': 'Ainda sem sinais vitais',
       'Add vitals': 'Adicionar sinais vitais', 'Update vitals': 'Atualizar sinais vitais',
       'Recovery': 'Recuperação', 'Recovery · est': 'Recuperação · est.', 'In bed': 'Na cama',
-      'Resting HR': 'FC em repouso', 'No data yet — add vitals to go live': 'Sem dados ainda — adicione sinais vitais para ativar',
+      'Resting HR': 'FC em repouso', 'Steps': 'Passos', 'No data yet — add vitals to go live': 'Sem dados ainda — adicione sinais vitais para ativar',
       'just now': 'agora mesmo', 'clear vitals': 'limpar sinais vitais', 'Cancel': 'Cancelar',
       'Clear today’s vitals from the suite?': 'Limpar os sinais vitais de hoje de todo o painel?',
       'Connect Whoop, link your Apple Watch, or enter recovery & sleep by hand. Your numbers then power the rest of the suite — the supplement recommender reads recovery & sleep automatically.': 'Conecte o Whoop, vincule seu Apple Watch ou informe recuperação e sono à mão. Seus números alimentam o resto do painel — o recomendador de suplementos lê recuperação e sono automaticamente.',

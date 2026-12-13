@@ -138,7 +138,7 @@
     'Recover today': 'Recupere-se hoje',
     'Sleep stages': 'Fases do sono',
     'Deep': 'Profundo', 'Light': 'Leve', 'Awake': 'Acordado',
-    'Sleep': 'Sono', 'Strain': 'Esforço', 'HRV': 'VFC', 'RHR': 'FCR',
+    'Sleep': 'Sono', 'Strain': 'Esforço', 'HRV': 'VFC', 'RHR': 'FCR', 'Steps': 'Passos', 'today so far': 'hoje até agora',
     'Skin temp': 'Temp. da pele', 'Blood O₂': 'O₂ no sangue', 'Resp rate': 'Freq. respiratória',
     'Good': 'Bom', 'Watch': 'Atenção', 'High / Low': 'Alto / Baixo',
     "Today's call": 'Recomendação de hoje',
