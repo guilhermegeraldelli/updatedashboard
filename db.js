@@ -246,7 +246,9 @@ window.PatronDB = (function () {
           const dirty = _lastSyncedHash != null && _hash(local) !== _lastSyncedHash;
           base = {};
           if (!snap) base = {};                               // no cloud copy yet: this device seeds it
-          else if (!dirty) base = local;                      // nothing unsynced: every difference is the cloud's
+          else if (!dirty) {                                  // nothing unsynced: the cloud wins on what it has,
+            for (const k in snap.blob) if (k in local) base[k] = local[k];   // keys only this device has are kept
+          }
           else if (snap) { for (const k in snap.blob) if (local[k] === snap.blob[k]) base[k] = snap.blob[k]; }
         }
         const cloud = snap ? snap.blob : {};
