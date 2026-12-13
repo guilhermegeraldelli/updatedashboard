@@ -530,7 +530,7 @@ const CURRENCIES = ['EUR', 'BRL', 'USD', 'GBP', 'CHF'];
 const CCY_LABEL = { BRL: 'R$' };
 function ccyLabel(c) { return CCY_LABEL[c] || c; }
 const TAB_KEYS = ['net', 'subs', 'orders', 'wish'];
-const TAB_LABELS = { net: 'net worth', subs: 'subs', orders: 'orders', wish: 'wishlist' };
+const TAB_LABELS = { net: 'Net worth', subs: 'Subs', orders: 'Orders', wish: 'Wishlist' };
 const DEFAULT_RATES = { CHF: 1, USD: 1, EUR: 1, GBP: 1, BRL: 1 };
 
 function genId(prefix) { return (prefix || 'id') + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8); }

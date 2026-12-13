@@ -14,7 +14,7 @@
       'API keys for AI features': 'Chaves de API para os recursos de IA', '⚙ keys': '⚙ chaves', '● keys': '● chaves',
       'Display currency': 'Moeda exibida', 'Finance sections': 'Seções de finanças',
       // tabs
-      'net worth': 'patrimônio', 'subs': 'assinaturas', 'orders': 'pedidos', 'wishlist': 'desejos', 'coach': 'coach',
+      'net worth': 'patrimônio', 'subs': 'assinaturas', 'orders': 'pedidos', 'wishlist': 'desejos', 'Subs': 'Assinaturas', 'Orders': 'Pedidos', 'coach': 'coach',
       'renews': 'renova', 'today': 'hoje', 'tomorrow': 'amanhã',
       // net worth
       'Net worth': 'Patrimônio', 'Total net worth': 'Patrimônio total', 'months of runway': 'meses de reserva',
