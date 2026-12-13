@@ -820,6 +820,19 @@ img, video, canvas, svg { max-width: 100%; }
 .po-tw-del:hover { background: rgba(224,118,123,.1); border-color: #e0767b; }
 .po-tw-del[hidden] { display: none; }
 .po-tw-past-day-h .po-tw-x { margin-left: 6px; }
+/* today's workout, collapsed: name · time · sets, with "More" for the details */
+.po-tw-name { font-family: 'Instrument Serif', Georgia, serif; font-size: 28px; line-height: 1.05; color: var(--text-1); }
+.po-tw-meta { margin-top: 5px; font-size: 13px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.po-tw-meta b { color: var(--text-1); font-weight: 700; }
+.po-tw-more { display: inline-flex; align-items: center; gap: 6px; margin: 2px 0 0; background: none; border: 1px solid var(--border);
+  color: var(--text-2); border-radius: 999px; padding: 7px 14px; font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
+  transition: border-color .2s, color .2s; }
+.po-tw-more:hover { border-color: rgba(110,231,183,.5); color: var(--text-1); }
+.po-tw-more .arr { transition: transform .2s; display: inline-block; }
+.po-tw-more[aria-expanded="true"] .arr { transform: rotate(180deg); }
+.po-tw-details { margin-top: 12px; }
+.po-tw-details[hidden] { display: none; }
+.po-tw-details .po-tw-summary { margin-bottom: 10px; }
 .po-tw-head {
   display: flex; align-items: center; justify-content: space-between;
   gap: 10px; margin-bottom: 12px;
@@ -1533,19 +1546,24 @@ img, video, canvas, svg { max-width: 100%; }
         <div class="po-tw-head">
           <div>
             <div class="po-tw-eyebrow" id="poTwDateLabel">TODAY</div>
-            <div class="po-tw-summary">
-              <span class="po-tw-summary-num" id="poTwSetCount">0</span>
-              <span class="po-tw-summary-label">sets</span>
-              <span class="po-tw-summary-sep">·</span>
-              <span class="po-tw-summary-vol" id="poTwTotalVol">0 kg lifted</span>
-            </div>
+            <div class="po-tw-name" id="poTwName"></div>
+            <div class="po-tw-meta" id="poTwMeta"></div>
           </div>
           <div class="po-tw-actions">
             <button class="po-tw-done-btn" id="poTwDoneBtn" type="button">Mark workout done</button>
             <button class="po-tw-del" id="poTwDelBtn" type="button" hidden>Delete workout</button>
           </div>
         </div>
-        <ul class="po-tw-list" id="poTwList"></ul>
+        <button class="po-tw-more" id="poTwMore" type="button" aria-expanded="false" aria-controls="poTwDetails" hidden><span id="poTwMoreLbl">More</span> <span class="arr" aria-hidden="true">▾</span></button>
+        <div class="po-tw-details" id="poTwDetails" hidden>
+          <div class="po-tw-summary">
+            <span class="po-tw-summary-num" id="poTwSetCount">0</span>
+            <span class="po-tw-summary-label">sets</span>
+            <span class="po-tw-summary-sep">·</span>
+            <span class="po-tw-summary-vol" id="poTwTotalVol">0 kg lifted</span>
+          </div>
+          <ul class="po-tw-list" id="poTwList"></ul>
+        </div>
         <div class="po-tw-empty" id="poTwEmpty">No sets logged today — log one above and it'll appear here.</div>
       </div>
 
@@ -2157,6 +2175,32 @@ img, video, canvas, svg { max-width: 100%; }
     return { perEx, totalSets, totalVol };
   }
 
+  // closed each time the page opens; "More" opens the full breakdown
+  let twOpen = false;
+  const TW_META_KEY = 'po_coach_workout_meta';   // { 'YYYY-MM-DD': { day, start, end, durMs, sets } } — written by the Logger
+  function twMeta() { try { return JSON.parse(localStorage.getItem(TW_META_KEY) || '{}') || {}; } catch (e) { return {}; } }
+  function twClock(iso) { const d = new Date(iso); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+  function twInfo(dk, daySets) {
+    const m = twMeta()[dk];
+    // name: the Logger's day name, else the day most of today's exercises belong to
+    let name = m && m.day;
+    if (!name) {
+      const c = {}; daySets.forEach(({ ex }) => { c[ex.day] = (c[ex.day] || 0) + 1; });
+      const top = Object.keys(c).sort((a, b) => c[b] - c[a])[0];
+      name = (top && dayName(top)) || 'Workout';
+    }
+    let time = '', dur = '';
+    if (m && m.start) {
+      time = twClock(m.start) + (m.end && twClock(m.end) !== twClock(m.start) ? '–' + twClock(m.end) : '');
+      if (m.durMs > 0) { const min = Math.max(1, Math.round(m.durMs / 60000)); dur = min >= 60 ? Math.floor(min / 60) + 'h ' + String(min % 60).padStart(2, '0') + 'm' : min + ' min'; }
+    } else if (daySets.length) {
+      const ts = daySets.map(({ log }) => new Date(log.date).getTime()).filter(isFinite).sort((a, b) => a - b);
+      const a = ts[0], b = ts[ts.length - 1];
+      time = twClock(a) + (b - a >= 60000 ? '–' + twClock(b) : '');
+      if (b - a >= 60000) { const min = Math.round((b - a) / 60000); dur = min >= 60 ? Math.floor(min / 60) + 'h ' + String(min % 60).padStart(2, '0') + 'm' : min + ' min'; }
+    }
+    return { name, time, dur };
+  }
   function renderTodaysWorkout() {
     const todayKey = wtDateKey(new Date());
     const all = logsByDay();
@@ -2194,6 +2238,19 @@ img, video, canvas, svg { max-width: 100%; }
           + '</li>';
       }).join('');
     }
+
+    // collapsed line: workout name · time · sets (details stay behind "More")
+    const info = twInfo(todayKey, todaySets);
+    $('poTwName').textContent = sum.totalSets ? info.name : 'No workout yet';
+    $('poTwMeta').innerHTML = sum.totalSets
+      ? [info.time, info.dur, '<b>' + sum.totalSets + '</b> set' + (sum.totalSets === 1 ? '' : 's') + ' done'].filter(Boolean).join(' · ')
+      : '';
+    const more = $('poTwMore');
+    more.hidden = !sum.totalSets;
+    if (!sum.totalSets) twOpen = false;
+    more.setAttribute('aria-expanded', twOpen ? 'true' : 'false');
+    $('poTwMoreLbl').textContent = twOpen ? 'Less' : 'More';
+    $('poTwDetails').hidden = !twOpen || !sum.totalSets;
 
     const del = $('poTwDelBtn');
     del.hidden = !(sum.totalSets > 0 || doneDays[todayKey]);
@@ -2261,9 +2318,11 @@ img, video, canvas, svg { max-width: 100%; }
     doneDays = loadDoneDays();
     delete doneDays[dk];
     saveDoneDays(doneDays);
+    try { const m = twMeta(); if (m[dk]) { delete m[dk]; localStorage.setItem(TW_META_KEY, JSON.stringify(m)); } } catch (e) {}
     saveState();
     renderAll();
   }
+  $('poTwMore').addEventListener('click', () => { twOpen = !twOpen; renderTodaysWorkout(); });
   $('poTwDelBtn').addEventListener('click', () => {
     const dk = wtDateKey(new Date());
     const sum = summarizeDay(logsByDay()[dk] || []);
@@ -3417,7 +3476,7 @@ img, video, canvas, svg { max-width: 100%; }
   // the wire. The actual JPEG lives in Supabase Storage. pcCollectState
   // strips any base64 dataUrl entries before push so the payload stays
   // tiny and we never blow iOS Safari's ~5MB localStorage quota.
-  const PC_SYNCED_KEYS = ['po_coach_v1', 'po_coach_workout_done', 'po_coach_weights', 'po_coach_photos'];
+  const PC_SYNCED_KEYS = ['po_coach_v1', 'po_coach_workout_done', 'po_coach_weights', 'po_coach_photos', 'po_coach_workout_meta'];
 
   let pcSupa = null;
   let pcPushTimer = null;

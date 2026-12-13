@@ -1852,10 +1852,11 @@
       if (isPR) prs.push({ name: lift.name, kg, perHand: lift.perHand });
     });
     if (!lifts) return;
+    const wkStartIso = DATA.active ? DATA.active.start : null;
     durMs = wkEnd(totalSets);
     saveLog(); render();
     showCelebration(lifts, totalSets, prs, durMs);
-    storeInGym({ day: activeDay().name, date: offsetDate(0), at: new Date().toISOString(), lifts: toGym });
+    storeInGym({ day: activeDay().name, date: offsetDate(0), at: new Date().toISOString(), start: wkStartIso, durMs: durMs || 0, lifts: toGym });
   }
   function showCelebration(lifts, totalSets, prs, durMs){
     const cele = document.getElementById('cele');
@@ -2811,6 +2812,15 @@
     if (n && done) done[w.date] = w.at;
     return n;
   }
+  // the Gym tab's one-line summary (name · time · sets) reads this
+  function applyWorkoutMeta(meta, w, n){
+    if (!meta || !n) return;
+    const prev = meta[w.date];
+    const start = w.start || w.at;
+    meta[w.date] = prev
+      ? { day: prev.day || w.day, start: prev.start < start ? prev.start : start, end: w.at, durMs: (prev.durMs || 0) + (w.durMs || 0), sets: (prev.sets || 0) + n }
+      : { day: w.day, start, end: w.at, durMs: w.durMs || 0, sets: n };
+  }
   async function pushWorkoutToGymCloud(w){
     const S = window.DASH_SUPA; if (!S) return false;
     const H = { apikey: S.key, Authorization: 'Bearer ' + S.key, 'Content-Type': 'application/json' };
@@ -2820,7 +2830,8 @@
     const data = (rows[0] && rows[0].data) || {};
     if (!data.po_coach_v1) return true;          // no Gym data in the cloud: nothing to add to
     data.po_coach_workout_done = data.po_coach_workout_done || {};
-    applyWorkoutToGym(data.po_coach_v1, data.po_coach_workout_done, w);
+    data.po_coach_workout_meta = data.po_coach_workout_meta || {};
+    applyWorkoutMeta(data.po_coach_workout_meta, w, applyWorkoutToGym(data.po_coach_v1, data.po_coach_workout_done, w));
     const p = await fetch(S.url + '/rest/v1/app_state?on_conflict=key', { method: 'POST',
       headers: Object.assign({ Prefer: 'resolution=merge-duplicates' }, H),
       body: JSON.stringify({ key: 'po-coach', data, updated_at: new Date().toISOString() }) });
@@ -2841,7 +2852,8 @@
       const done = JSON.parse(localStorage.getItem('po_coach_workout_done') || '{}') || {};
       if (st){ n = applyWorkoutToGym(st, done, w); localStorage.setItem('po_coach_v1', JSON.stringify(st)); }
       else n = w.lifts.reduce((a, l) => a + l.sets.length, 0);
-      if (n){ done[w.date] = w.at; localStorage.setItem('po_coach_workout_done', JSON.stringify(done)); }
+      if (n){ done[w.date] = w.at; localStorage.setItem('po_coach_workout_done', JSON.stringify(done));
+        const meta = JSON.parse(localStorage.getItem('po_coach_workout_meta') || '{}') || {}; applyWorkoutMeta(meta, w, n); localStorage.setItem('po_coach_workout_meta', JSON.stringify(meta)); }
     } catch(e){}
     const q = gymQueue(); q.push(w);
     try { localStorage.setItem(GYM_QUEUE, JSON.stringify(q)); } catch(e){}
