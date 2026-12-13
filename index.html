@@ -131,7 +131,7 @@ body { background: var(--bg); color: var(--fg); font-family: var(--font-ui), -ap
 
 /* Bento grid */
 .bento { display:grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: var(--space-4); grid-auto-flow: dense; }
-@media (max-width: 900px) { .bento { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+@media (max-width: 900px) { .bento { grid-template-columns: repeat(2, minmax(0,1fr)); grid-auto-rows: minmax(168px, auto); } }
 @media (max-width: 520px) { .bento { grid-template-columns: 1fr; } }
 .tileWide { grid-column: span 2; }
 @media (max-width: 520px) { .tileWide { grid-column: span 1; } }
@@ -318,29 +318,33 @@ body{ background:#000 !important; font-family:'Inter',-apple-system,sans-serif; 
 .card:hover{ border-color:rgba(110,231,183,.35) !important; box-shadow:0 0 40px rgba(110,231,183,.08) !important; }
 .cardArtIcon{ transition:transform .24s var(--ease-premium); }
 @media (prefers-reduced-motion:reduce){ .bento .card,.vk-particles span{ animation:none !important; opacity:1 !important; transform:none !important; } }
-/* compact hub: every app is a short row tile (icon left, name + live stat right),
-   so the whole suite fits on about one screen */
-.bento { gap: 10px; grid-auto-rows: minmax(74px, auto); }
-.vitals { grid-row: span 4; padding: var(--space-5); }
-.bento .card { flex-direction: row; align-items: center; gap: 12px; padding: 10px 12px; min-width: 0; }
-.cardArt { aspect-ratio: auto; flex: none; width: 52px; height: 52px; border-radius: 14px; border: 1px solid var(--border); }
-.cardArt::before { -webkit-mask: radial-gradient(70% 70% at 50% 50%, #000 0%, transparent 80%); mask: radial-gradient(70% 70% at 50% 50%, #000 0%, transparent 80%); }
-.cardArtIcon svg { width: 34px; height: 34px; }
-.cardBody { flex: 1; min-width: 0; padding: 0; gap: 2px; }
-.cardName { font-size: 19px; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cardDesc { font-size: 11px; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cardFoot { margin-top: 2px; }
-.cardPriceLabel, .cardHeart { display: none; }
-.cardPriceVal { font-size: 12px; }
-.card:hover { transform: translateY(-2px) !important; }
-@media (max-width: 900px) { .vitals { grid-row: auto; grid-column: 1 / -1; } }
+/* hub tiles: the classic bento look (number top-left, icon top-right,
+   big serif name + subtitle + arrow at the bottom) */
+.bento { grid-template-columns: repeat(4, minmax(0,1fr)); grid-auto-rows: 168px; gap: 14px; }
+.vitals { grid-column: span 2; grid-row: span 2; overflow: hidden; }
+.bento .card { --accent:#6EE7B7; display:flex; flex-direction:column; padding:18px 20px; border-radius:18px;
+  background:rgba(255,255,255,.025); border:1px solid rgba(255,255,255,.07); box-shadow:0 12px 40px rgba(0,0,0,.45); min-width:0; }
+.bento .card:hover { transform: translateY(-3px) !important; border-color: color-mix(in srgb, var(--accent) 45%, transparent) !important; background: rgba(255,255,255,.05); }
+.tileNum { font-family: var(--font-mono); font-size: 12px; font-weight: 600; letter-spacing: .06em; color: var(--accent); opacity: .85; }
+.tileIcon { position:absolute; top:12px; right:14px; display:grid; place-items:center; }
+.tileIcon svg { width: 40px; height: 40px; display:block; overflow:visible; }
+.tileIcon::before { content:""; position:absolute; inset:-14px; border-radius:50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 30%, transparent), transparent); z-index:-1; }
+.tileSpacer { flex: 1; }
+.tileStat { font-family: var(--font-mono); font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+.tileStat b { color: var(--accent); font-weight: 600; }
+.tileTitle { margin: 0 0 6px; font-family: "Instrument Serif", Georgia, serif; font-style: normal !important; font-weight: 400; font-size: 30px; line-height: 1; letter-spacing: -.01em; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tileFoot { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.tileSub { font-size: 13px; color: var(--muted-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tileArrow { flex:none; font-size: 18px; font-weight: 600; color: var(--accent); transition: transform .2s ease; }
+.bento .card:hover .tileArrow { transform: translateX(4px); }
+@media (max-width: 900px) { .bento { grid-template-columns: repeat(2, minmax(0,1fr)); } .vitals { grid-column: 1 / -1; grid-row: auto; } }
 @media (max-width: 520px) {
-  .bento { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; grid-auto-rows: minmax(64px, auto); }
-  .bento .card { gap: 9px; padding: 9px 10px; }
-  .cardArt { width: 40px; height: 40px; border-radius: 11px; }
-  .cardArtIcon svg { width: 27px; height: 27px; }
-  .cardName { font-size: 16px; }
-  .cardFoot { display: none; }
+  .bento { grid-auto-rows: minmax(140px, auto); gap: 10px; }
+  .bento .card { padding: 14px 15px; border-radius: 16px; }
+  .tileWide { grid-column: span 2; }
+  .tileIcon svg { width: 32px; height: 32px; }
+  .tileTitle { font-size: 24px; }
+  .tileSub { font-size: 11.5px; }
 }
 </style>
 </head>
@@ -357,8 +361,8 @@ body{ background:#000 !important; font-family:'Inter',-apple-system,sans-serif; 
  * Apps in the suite — one bento card each.
  * ============================================================ */
 const APPS = [
-  { file: 'peak.html',        name: 'PEAK TRACKER', tag: 'Daily readiness · energy curve',        icon: '🔆' },
-  { file: 'peak-standalone.html', name: 'PEAK · STANDALONE', tag: 'Self-contained · share / download', icon: '📦' },
+  { file: 'peak.html',        name: 'Peak Tracker', tag: 'Daily readiness · energy curve',        icon: '🔆', wide: true },
+  { file: 'peak-standalone.html', name: 'Peak · Standalone', tag: 'Self-contained · share / download', icon: '📦' },
   { file: 'finance.html',     name: 'Finance',     tag: 'Net worth · subs · orders · wishlist', icon: '💰' },
   { file: 'gym.html',         name: 'Gym',         tag: 'Progressive overload coach',           icon: '🏋️' },
   { file: 'logger.html',      name: 'Logger',      tag: 'Sets · reps · progress',                icon: '📋' },
@@ -370,7 +374,7 @@ const APPS = [
   { file: 'nova-studio.html', name: 'Nova Studio', tag: 'Glass avatar · chat box lab · cozy loader', icon: '💠' },
   { file: 'creator.html',     name: 'Creator',     tag: 'Schedule · accounts · analytics',       icon: '🎬' },
   { file: 'goals.html',       name: 'Goals',       tag: 'Goals & streaks',                       icon: '🎯' },
-  { file: 'progress.html',    name: 'Progress',    tag: 'Photos & measurements',                 icon: '📈' },
+  { file: 'progress.html',    name: 'Progress',    tag: 'Photos & measurements',                 icon: '📈', wide: true },
 ];
 
 /* ============================================================
@@ -631,16 +635,19 @@ const ART = {
 function artFor(file){ return ART[file] || 'linear-gradient(135deg,#8B5CF6,#22D3EE)'; }
 /* Animated neon icons live in icons.js (window.DASH_ICONS), keyed by page. */
 function iconSvg(file){ return (window.DASH_ICONS && window.DASH_ICONS[file]) || ''; }
-function cardHtml(a){
+function cardHtml(a, i){
   const st = statFor(a.file);
-  const priceVal = st ? esc(st.value) : 'Open';
-  const priceLabel = st ? esc(st.label) : 'launch';
-  return '<a class="card' + (a.wide ? ' tileWide' : '') + '" href="' + a.file + '" style="--art:' + artFor(a.file) + '">'
-    + '<div class="cardArt"><span class="cardArtIcon" aria-hidden>' + iconSvg(a.file) + '</span></div>'
-    + '<div class="cardBody"><span class="cardName">' + esc(a.name) + '</span><span class="cardDesc">' + esc(a.tag) + '</span>'
-    + '<div class="cardFoot"><div class="cardPrice"><span class="cardPriceLabel">' + priceLabel + '</span><span class="cardPriceVal">' + priceVal + '</span></div>'
-    + '<button class="cardHeart" type="button" aria-label="Favorite" onclick="event.preventDefault();event.stopPropagation();this.classList.toggle(\'on\')"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 1 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z"/></svg></button></div>'
-    + '</div></a>';
+  const m = /#[0-9A-Fa-f]{6}/.exec(artFor(a.file));
+  const accent = m ? m[0] : "#6EE7B7";
+  const num = "·" + String((i || 0) + 1).padStart(2, "0");
+  return '<a class="card' + (a.wide ? ' tileWide' : '') + '" href="' + a.file + '" style="--accent:' + accent + '">'
+    + '<span class="tileNum">' + num + '</span>'
+    + '<span class="tileIcon" aria-hidden>' + iconSvg(a.file) + '</span>'
+    + '<span class="tileSpacer"></span>'
+    + (st ? '<span class="tileStat">' + esc(st.label) + ' · <b>' + esc(st.value) + '</b></span>' : '')
+    + '<span class="tileTitle">' + esc(a.name) + '</span>'
+    + '<span class="tileFoot"><span class="tileSub">' + esc(a.tag) + '</span><span class="tileArrow" aria-hidden>→</span></span>'
+    + '</a>';
 }
 
 /* ============================================================
