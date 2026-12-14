@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<script src="bg.js?v=6"></script>
+<script src="bg.js?v=7"></script>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <link rel="manifest" href="manifest.webmanifest" />
@@ -662,9 +662,10 @@ function load() {
 function save() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {} }
 
 let state = load();
-// EUR became the default currency: switch once to EUR for anyone still on the old
-// CHF default; picking another currency afterwards sticks.
-if (!state.eurDefault) { state.currency = 'EUR'; state.eurDefault = true; save(); }
+// EUR is the default currency: the page always opens in EUR (the saved choice
+// also syncs between devices, so it could come back as another currency).
+// Picking another currency switches the view until the next visit.
+if (state.currency !== 'EUR' || !state.eurDefault) { state.currency = 'EUR'; state.eurDefault = true; save(); }
 // one-time: drop the spikes half-finished changes left in the history
 if (!state.nwClean1) { state.netWorthHistory = cleanNwHistory(state.netWorthHistory); state.nwClean1 = true; save(); }
 let rates = Object.assign({}, DEFAULT_RATES);
