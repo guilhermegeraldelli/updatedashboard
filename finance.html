@@ -570,6 +570,19 @@ body {
 const STORAGE_KEY = 'finance_standalone_v1';
 const ACTIVITY_MAX = 50;
 const NW_HISTORY_MAX = 500;
+const NW_COALESCE_MS = 120000;
+// collapse bursts of snapshots (seconds apart) into their final value
+function cleanNwHistory(h) {
+  const out = [];
+  (h || []).filter(p => p && isFinite(p.v) && isFinite(p.t)).sort((a, b) => a.t - b.t).forEach(p => {
+    const last = out[out.length - 1];
+    if (last && p.t - last.t < NW_COALESCE_MS) { last.t = p.t; last.v = p.v; }
+    else out.push({ t: p.t, v: p.v });
+    const prev = out[out.length - 2], cur = out[out.length - 1];
+    if (prev && Math.abs(prev.v - cur.v) < 0.005) out.pop();
+  });
+  return out;
+}
 const CURRENCIES = ['EUR', 'BRL', 'USD', 'GBP', 'CHF'];
 // how each currency is written on screen (BRL as R$, the rest by code)
 const CCY_LABEL = { BRL: 'R$' };
@@ -652,6 +665,8 @@ let state = load();
 // EUR became the default currency: switch once to EUR for anyone still on the old
 // CHF default; picking another currency afterwards sticks.
 if (!state.eurDefault) { state.currency = 'EUR'; state.eurDefault = true; save(); }
+// one-time: drop the spikes half-finished changes left in the history
+if (!state.nwClean1) { state.netWorthHistory = cleanNwHistory(state.netWorthHistory); state.nwClean1 = true; save(); }
 let rates = Object.assign({}, DEFAULT_RATES);
 
 /* ---- API keys / settings (stored only in this browser) ---- */
@@ -696,6 +711,14 @@ function maybeSnapshotNw() {
   const h = state.netWorthHistory;
   const last = h[h.length - 1];
   if (last && Math.abs((last.v || 0) - total) < 0.005) return;
+  // changes seconds apart are one change (a transfer touches two accounts, a typo gets fixed):
+  // keep only where it ended up, so half-finished states never become a peak or a dip
+  if (last && Date.now() - last.t < NW_COALESCE_MS) {
+    last.t = Date.now(); last.v = total;
+    const prev = h[h.length - 2];
+    if (prev && Math.abs((prev.v || 0) - total) < 0.005) h.pop();
+    return;
+  }
   h.push({ t: Date.now(), v: total });
   if (h.length > NW_HISTORY_MAX) h.splice(0, h.length - NW_HISTORY_MAX);
 }
@@ -1110,7 +1133,8 @@ function chartHtml() {
   function statsRow(hist) {
     if (!hist.length) return '<div class="chartStatsRow">' + stat('1% of NW','-') + stat('All-time high','-') + stat('All-time low','-') + stat('Snapshots','0') + '</div>';
     const vals = hist.map(p => p.v), last = vals[vals.length - 1];
-    return '<div class="chartStatsRow">' + stat('1% of NW', fmt(last/100)) + stat('All-time high', fmt(Math.max.apply(null, vals))) + stat('All-time low', fmt(Math.min.apply(null, vals))) + stat('Snapshots', String(hist.length)) + '</div>';
+    const all = full.map(p => p.v).concat([netWorthChf(state.accounts)]);
+    return '<div class="chartStatsRow">' + stat('1% of NW', fmt(last/100)) + stat('All-time high', fmt(Math.max.apply(null, all))) + stat('All-time low', fmt(Math.min.apply(null, all))) + stat('Snapshots', String(hist.length)) + '</div>';
   }
   function stat(l, v) { return '<div class="chartStat"><span class="chartStatLabel">' + esc(l) + '</span><span class="chartStatVal">' + esc(v) + '</span></div>'; }
 
