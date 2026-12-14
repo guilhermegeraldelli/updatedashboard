@@ -307,8 +307,9 @@ body {
 .donutLegPct { font-family: var(--font-mono); font-variant-numeric: tabular-nums; color: var(--muted); }
 
 /* Account cards */
-.accountsGrid { display:grid; grid-template-columns: repeat(2,1fr); gap: var(--space-4); }
-@media (max-width: 720px) { .accountsGrid { grid-template-columns: 1fr; } }
+.accountsGrid { display:grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: var(--space-4); }
+@media (max-width: 720px) { .accountsGrid { grid-template-columns: minmax(0,1fr); } }
+.accountsGrid > * { min-width: 0; }
 .accountCard { display:flex; flex-direction:column; gap: var(--space-3); padding: var(--space-5); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--card-shadow); }
 .accountHead { display:flex; align-items:baseline; justify-content:space-between; }
 .accountLabel { font-family: var(--font-display); font-weight: 600; font-size: var(--text-base); letter-spacing: -0.01em; color: var(--fg); }
@@ -325,7 +326,9 @@ body {
 .inlineEditAmt { text-align:right; width: 110px; }
 .deleteBtn { background: transparent; border: 1px solid var(--border); color: var(--muted); font-size: 11px; line-height: 1; padding: 5px 8px; border-radius: var(--radius-md); cursor: pointer; transition: color var(--duration) var(--ease-premium), border-color var(--duration) var(--ease-premium); }
 .deleteBtn:hover { color: var(--neg); border-color: var(--neg-line); }
-.quickAdd { display:grid; grid-template-columns: 1fr 110px auto; gap: 7px; align-items:stretch; }
+.quickAdd { display:grid; grid-template-columns: minmax(0,1fr) 110px auto; gap: 7px; align-items:stretch; }
+.quickAdd > .quickAddInput { min-width: 0; }
+@media (max-width: 480px) { .quickAdd { grid-template-columns: minmax(0,1fr) 88px auto; } }
 .quickAddInput { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 9px 11px; color: var(--fg); font-family: var(--font-ui); font-size: 13px; outline: none; transition: border-color var(--duration) var(--ease-premium), box-shadow var(--duration) var(--ease-premium); }
 .quickAddInput::placeholder { color: var(--muted); }
 .quickAddInput:focus { border-color: var(--brand-line); box-shadow: 0 0 0 3px var(--brand-soft); }
