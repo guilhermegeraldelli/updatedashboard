@@ -977,7 +977,48 @@ const actions = {
   deleteAccount(id) {
     const acct = state.accounts.find(a => a.id === id); if (!acct) return;
     state.accounts = state.accounts.filter(a => a.id !== id);
-    pushActivity({ accountType: acct.type, name: acct.name, deltaCHF: -acct.amountCHF, kind: 'delete' });
+    syncNative();
+    const snap = JSON.parse(JSON.stringify(acct));
+    const own = isNative(acct) && acct.ccy && acct.amt != null;
+    pushActivity({ accountType: acct.type, name: acct.name, deltaCHF: -acct.amountCHF, kind: 'delete', deletedAcct: snap,
+      enteredAmount: own ? acct.amt : (acct.type === 'fixed' ? acct.brl : undefined), enteredCurrency: own ? acct.ccy : (acct.type === 'fixed' ? 'BRL' : undefined) });
+    maybeSnapshotNw(); save(); render();
+  },
+  // Account added / edited / deleted events: fix the amount, name or date.
+  // For an added / edited account that still exists, its balance follows the change.
+  editLogEntry(id, input) {
+    const e = state.activity.find(x => x.id === id); if (!e || ['add', 'edit', 'delete'].indexOf(e.kind) < 0) return false;
+    if (!isFinite(input.amount) || input.amount < 0) return false;
+    const sign = e.kind === 'add' ? 1 : e.kind === 'delete' ? -1 : (e.deltaCHF < 0 ? -1 : 1);
+    const delta = sign * displayToChf(input.amount, input.currency, rates);
+    const acct = e.kind !== 'delete' && e.accountId ? state.accounts.find(a => a.id === e.accountId) : null;
+    const diff = delta - (e.deltaCHF || 0);
+    if (acct && isNative(acct)) { acct.amountCHF = Math.max(0, acct.amountCHF + diff); shiftBalances(acct.id, e.ts, diff, e.id); }
+    if (input.date && input.date !== isoDay(new Date(e.ts))) e.ts = input.date === todayIso() ? Date.now() : parseIso(input.date).getTime() + 12 * 3600e3;
+    Object.assign(e, { deltaCHF: delta, enteredAmount: input.amount, enteredCurrency: input.currency, name: input.name || e.name });
+    if (acct && e.balanceAfterCHF != null) { e.balanceAfterCHF += diff; setBalNative(e); }
+    if (e.kind === 'delete' && e.deletedAcct) { e.deletedAcct.name = e.name; }
+    state.activity.sort((a, b) => a.ts - b.ts);
+    maybeSnapshotNw(); save(); render(); return true;
+  },
+  // only takes the line out of the activity list; balances stay as they are
+  removeLogEntry(id) { state.activity = state.activity.filter(x => x.id !== id); save(); render(); },
+  // bring a deleted account back, with the amount shown on its delete event
+  restoreAccount(id) {
+    const e = state.activity.find(x => x.id === id); if (!e || e.kind !== 'delete') return;
+    const amountCHF = Math.abs(e.deltaCHF || 0);
+    let acct = e.deletedAcct ? JSON.parse(JSON.stringify(e.deletedAcct)) : { type: e.accountType || 'other', name: e.name || 'Account' };
+    if (state.accounts.some(a => a.id === acct.id) || !acct.id) acct.id = genId('acc');
+    acct.name = e.name || acct.name;
+    if (acct.type !== 'fixed' && !(acct.type === 'stocks' && acct.ticker)) {
+      acct.amountCHF = amountCHF;
+      if (e.enteredAmount != null && e.enteredCurrency) { acct.amt = Number(e.enteredAmount); acct.ccy = e.enteredCurrency; }
+      else { acct.ccy = state.currency; acct.amt = chfToDisplay(amountCHF, state.currency, rates); }
+    }
+    state.accounts.push(acct);
+    state.activity = state.activity.filter(x => x !== e);
+    if (acct.type === 'fixed') refreshFixed();
+    pushActivity({ accountType: acct.type, name: acct.name, deltaCHF: acct.amountCHF || 0, kind: 'add', accountId: acct.id, enteredAmount: e.enteredAmount, enteredCurrency: e.enteredCurrency });
     maybeSnapshotNw(); save(); render();
   },
   addHolding(ticker, shares) {
@@ -1518,11 +1559,27 @@ function fixedEditHtml(e, L) {
     + '<button type="button" class="linkAction" data-act="cancelFlow">Cancel</button>'
     + '<button type="button" class="linkAction danger" data-act="delFlow" data-id="' + e.id + '">Delete</button></div></div>';
 }
+function logEditHtml(e) {
+  const d = ui.drafts.flowEdit;
+  const what = e.kind === 'add' ? 'Amount added' : e.kind === 'delete' ? 'Amount it held' : 'Amount changed';
+  return '<div class="flowEdit"><div class="flowEditHead">Edit · ' + esc(e.name || '') + '</div><div class="addGrid flowEditGrid">'
+    + '<input class="quickAddInput" type="number" inputmode="decimal" step="0.01" min="0" placeholder="' + what + '" title="' + what + '" value="' + esc(d.amt) + '" data-draft="flowEdit.amt" data-enter="saveFlow" />'
+    + '<select class="quickAddInput" data-draft="flowEdit.ccy" title="Currency">' + CURRENCIES.map(c => '<option value="' + c + '"' + (c === d.ccy ? ' selected' : '') + '>' + ccyLabel(c) + '</option>').join('') + '</select>'
+    + '<input class="quickAddInput" type="text" placeholder="Name" value="' + esc(d.note) + '" data-draft="flowEdit.note" data-enter="saveFlow" />'
+    + '<input class="quickAddInput" type="text" value="' + esc((TYPE_LABELS[e.accountType] || 'Other') + ' · ' + (KIND_LABELS[e.kind] || e.kind)) + '" disabled />'
+    + '<input class="quickAddInput" type="date" title="Date" value="' + esc(d.date) + '" max="' + todayIso() + '" data-draft="flowEdit.date" />'
+    + '</div><div class="flowEditBtns">'
+    + '<button type="button" class="quickAddBtn" data-act="saveFlow">Save changes</button>'
+    + (e.kind === 'delete' ? '<button type="button" class="linkAction" data-act="restoreAcct" data-id="' + e.id + '">↺ Restore account</button>' : '')
+    + '<button type="button" class="linkAction" data-act="cancelFlow">Cancel</button>'
+    + '<button type="button" class="linkAction danger" data-act="delLogEntry" data-id="' + e.id + '">Remove from log</button></div></div>';
+}
 function activityRowHtml(e, ctx) {
   const kind = KIND_LABELS[e.kind] || 'add';
   const fixedL = (e.kind === 'save' || e.kind === 'redeem') ? fixedLink(e) : null;
-  const editable = ((e.kind === 'in' || e.kind === 'out') || fixedL) && e.id;
-  if (editable && ui.flowEdit && ui.flowEdit.id === e.id && ui.flowEdit.ctx === ctx) return fixedL ? fixedEditHtml(e, fixedL) : flowEditHtml(e);
+  const isLog = ['add', 'edit', 'delete'].indexOf(e.kind) >= 0;
+  const editable = ((e.kind === 'in' || e.kind === 'out') || fixedL || isLog) && e.id;
+  if (editable && ui.flowEdit && ui.flowEdit.id === e.id && ui.flowEdit.ctx === ctx) return isLog ? logEditHtml(e) : fixedL ? fixedEditHtml(e, fixedL) : flowEditHtml(e);
   const acts = editable ? '<span class="activityActs"><button type="button" class="iconBtn" data-act="editFlow" data-id="' + e.id + '" data-ctx="' + ctx + '" title="Edit">✎</button></span>' : '';
   return '<div class="activityRow' + (editable ? ' activityRowEd' : '') + '"><span class="activityBar" style="background:' + (TYPE_COLORS[e.accountType] || TYPE_COLORS.other) + '"></span><div class="activityInfo"><div class="activityName">' + esc(e.name || '(unnamed)') + '</div><div class="activityMeta">' + (TYPE_LABELS[e.accountType] || 'Other') + ' · ' + kind + '</div></div>' + activityAmtHtml(e) + '<span class="activityDate">' + formatActivityDate(e.ts) + '</span>' + acts + '</div>';
 }
@@ -2280,14 +2337,22 @@ document.addEventListener('click', e => {
       ui.drafts.flowEdit = { dir: e.kind, amt: String(Math.round(amt * 100) / 100), ccy: state.currency, bank: e.accountId || '', note: /^Transfer (in|out)$/.test(e.name || '') ? '' : (e.name || ''), date: isoDay(new Date(e.ts)) };
       render(); break;
     }
+    case 'restoreAcct': ui.flowEdit = null; actions.restoreAccount(id); break;
+    case 'delLogEntry': { const e = state.activity.find(x => x.id === id); if (!e) break; if (!confirm('Remove "' + (e.name || 'this event') + '" from the activity list? Balances stay as they are.')) break; ui.flowEdit = null; actions.removeLogEntry(id); break; }
     case 'flowEditDir': ui.drafts.flowEdit.dir = btn.dataset.dir; render(); break;
     case 'cancelFlow': ui.flowEdit = null; render(); break;
     case 'saveFlow': {
       if (!ui.flowEdit) break;
       const d = ui.drafts.flowEdit; const a = parseFloat(d.amt);
-      if (isNaN(a) || a <= 0) break;
+      if (isNaN(a) || a < 0) break;
       const fe = state.activity.find(x => x.id === ui.flowEdit.id);
-      if (fe && fe.accountType === 'fixed') {
+      if (fe && ['add', 'edit', 'delete'].indexOf(fe.kind) >= 0) {
+        if (!ratesReal && d.ccy !== 'CHF') { alert('Exchange rates are still loading. Try again in a second.'); break; }
+        const fid = ui.flowEdit.id; ui.flowEdit = null;
+        if (!actions.editLogEntry(fid, { amount: a, currency: d.ccy, name: d.note.trim(), date: d.date || todayIso() })) render();
+        break;
+      }
+      if (fe && (fe.kind === 'save' || fe.kind === 'redeem')) {
         if (!ratesReal) { alert('Exchange rates are still loading. Try again in a second.'); break; }
         const fid = ui.flowEdit.id; ui.flowEdit = null;
         if (!actions.editFixedEntry(fid, { amount: a, currency: d.ccy, date: d.date || todayIso() })) render();
