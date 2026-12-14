@@ -668,11 +668,64 @@ function esc(s) { return String(s == null ? '' : s).replace(/&/g,'&amp;').replac
  * ============================================================ */
 const DEFAULT_STATE = { version: 1, currency: 'EUR', activeTab: 'net', accounts: [], subscriptions: [], orders: [], wishlist: [], activity: [], netWorthHistory: [] };
 
+// what this page last read from / wrote to storage: if storage holds something
+// else at save time, another tab or the cloud sync changed it meanwhile, and the
+// two get merged instead of this page's older copy overwriting the newer one
+let lastRaw = null;
 function load() {
-  try { const raw = localStorage.getItem(STORAGE_KEY); if (!raw) return Object.assign({}, DEFAULT_STATE); return Object.assign({}, DEFAULT_STATE, JSON.parse(raw)); }
+  try { const raw = localStorage.getItem(STORAGE_KEY); lastRaw = raw; if (!raw) return Object.assign({}, DEFAULT_STATE); return Object.assign({}, DEFAULT_STATE, JSON.parse(raw)); }
   catch { return Object.assign({}, DEFAULT_STATE); }
 }
-function save() { syncNative(); try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {} }
+// three-way merge: base = what both started from; items in lists are matched by id,
+// so an account added on one side and something else changed on the other both stay
+function idOf(x) { return x && typeof x === 'object' && !Array.isArray(x) ? (x.id != null ? 'id:' + x.id : x.t != null ? 't:' + x.t : x.ts != null ? 'ts:' + x.ts : null) : null; }
+function merge3(base, mine, theirs) {
+  const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
+  if (eq(mine, base)) return theirs;
+  if (eq(theirs, base) || eq(mine, theirs)) return mine;
+  if (isObj(mine) && isObj(theirs)) {
+    const b = isObj(base) ? base : {}, out = {};
+    Object.keys(theirs).concat(Object.keys(mine).filter(k => !(k in theirs))).forEach(k => { const v = merge3(b[k], mine[k], theirs[k]); if (v !== undefined) out[k] = v; });
+    return out;
+  }
+  if (Array.isArray(mine) && Array.isArray(theirs) && mine.concat(theirs).every(idOf)) {
+    const bm = {}, mm = {}, tm = {};
+    (Array.isArray(base) ? base : []).forEach(x => { if (idOf(x)) bm[idOf(x)] = x; });
+    mine.forEach(x => { mm[idOf(x)] = x; }); theirs.forEach(x => { tm[idOf(x)] = x; });
+    const out = [];
+    theirs.map(idOf).concat(mine.map(idOf).filter(id => !(id in tm))).forEach(id => { const v = merge3(bm[id], mm[id], tm[id]); if (v !== undefined) out.push(v); });
+    return out;
+  }
+  return mine; // both changed the same value: this page's change is the latest
+}
+let saveFailed = false;
+function save() {
+  syncNative();
+  let json = JSON.stringify(state);
+  let cur = null; try { cur = localStorage.getItem(STORAGE_KEY); } catch (e) {}
+  if (cur != null && lastRaw != null && cur !== lastRaw) {
+    try { state = Object.assign({}, DEFAULT_STATE, merge3(JSON.parse(lastRaw), JSON.parse(json), JSON.parse(cur))); json = JSON.stringify(state); } catch (e) {}
+  }
+  if (json === cur) { lastRaw = cur; return; }
+  try { localStorage.setItem(STORAGE_KEY, json); lastRaw = json; if (saveFailed) { saveFailed = false; saveWarn(); } }
+  catch (e) { saveFailed = true; saveWarn(); }
+}
+// a save that didn't go through (browser storage full) is shown, never silent
+function saveWarn() {
+  let el = document.getElementById('saveWarn');
+  if (!saveFailed) { if (el) el.remove(); return; }
+  if (!el) { el = document.createElement('div'); el.id = 'saveWarn'; el.setAttribute('role', 'alert'); el.style.cssText = 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:9999;max-width:min(92vw,520px);padding:12px 16px;border-radius:12px;background:#3b1212;border:1px solid #f87171;color:#fecaca;font:13px/1.4 system-ui,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.5)'; document.body.appendChild(el); }
+  el.textContent = 'Couldn’t save on this device: the browser’s storage is full. Your last change will be lost on refresh. Free some space (e.g. delete old photos) and try again.';
+}
+// another tab saved: pick it up. The cloud sync reloads the page itself; if it
+// can't, the next check below picks up what it wrote.
+window.addEventListener('storage', e => { if (e.key === STORAGE_KEY && e.newValue && e.newValue !== lastRaw) adoptStored(); });
+function adoptStored() {
+  if (ui && (ui.edit || ui.flowEdit)) return; // never under someone's typing; save() merges later
+  state = load(); if (typeof rebaseToRates === 'function') rebaseToRates(); refreshFixed(); render();
+}
+setInterval(() => { try { const cur = localStorage.getItem(STORAGE_KEY); if (cur && cur !== lastRaw && !document.hidden) adoptStored(); } catch (e) {} }, 3000);
 
 /* Each account keeps its balance in its own currency (amt + ccy): the currency
    it was last typed in. amountCHF is only the converted value, recomputed from
@@ -2432,7 +2485,7 @@ fetch('https://open.er-api.com/v6/latest/CHF')
 applyTheme(currentTheme);
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="db.js?v=20"></script>
+<script src="db.js?v=21"></script>
 <script src="brand.js?v=16"></script>
 </body>
 </html>

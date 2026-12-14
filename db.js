@@ -106,11 +106,20 @@ window.PatronDB = (function () {
     }
     return blob;
   }
+  // A short fingerprint of the data (it used to be the whole data as one string:
+  // a second full copy in localStorage, which helped fill the ~5 MB browser limit
+  // and made saves fail silently).
   function _hash(blob) {
     const keys = Object.keys(blob).sort();
-    let s = '';
-    for (const k of keys) s += k + '\u0001' + blob[k] + '\u0002';
-    return s;
+    let h1 = 0xdeadbeef, h2 = 0x41c6ce57, n = 0;
+    function feed(str) {
+      for (let i = 0; i < str.length; i++) { const c = str.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); }
+      n += str.length;
+    }
+    for (const k of keys) { feed(k); feed('\u0001'); feed(blob[k]); feed('\u0002'); }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return 'h2:' + (h2 >>> 0).toString(36) + (h1 >>> 0).toString(36) + ':' + n + ':' + keys.length;
   }
   function _setSynced(ts, blob) {
     const hash = _hash(blob);
