@@ -672,7 +672,41 @@ function load() {
   try { const raw = localStorage.getItem(STORAGE_KEY); if (!raw) return Object.assign({}, DEFAULT_STATE); return Object.assign({}, DEFAULT_STATE, JSON.parse(raw)); }
   catch { return Object.assign({}, DEFAULT_STATE); }
 }
-function save() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {} }
+function save() { syncNative(); try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {} }
+
+/* Each account keeps its balance in its own currency (amt + ccy): the currency
+   it was last typed in. amountCHF is only the converted value, recomputed from
+   amt whenever exchange rates arrive. So a balance never drifts: switching the
+   display currency and back, or a rate update, shows the exact same number in
+   the account's own currency, and other currencies are converted at the latest
+   rate. Subscriptions / orders / wishlist do the same with enteredAmount. */
+let nativeReady = false;
+function isNative(a) { return a && a.type !== 'fixed' && !(a.type === 'stocks' && a.ticker); }
+function guessCcy(a) {
+  const e = (state.activity || []).filter(x => x.accountId === a.id && x.enteredCurrency && (x.kind === 'in' || x.kind === 'out' || x.kind === 'add' || x.kind === 'edit')).sort((x, y) => y.ts - x.ts)[0];
+  return e ? e.enteredCurrency : 'EUR';
+}
+function rebaseToRates() {
+  if (!ratesReal) return;
+  state.accounts.forEach(a => {
+    if (!isNative(a)) return;
+    const r = rates[a.ccy];
+    if (a.amt == null || !r) { a.ccy = rates[a.ccy] ? a.ccy : guessCcy(a); a.amt = (Number(a.amountCHF) || 0) * (rates[a.ccy] || 1); }
+    else a.amountCHF = a.amt / r;
+  });
+  const fromEntered = x => { if (x && x.enteredAmount != null && rates[x.enteredCurrency]) x.amountCHF = Number(x.enteredAmount) / rates[x.enteredCurrency]; };
+  (state.subscriptions || []).forEach(fromEntered);
+  (state.wishlist || []).forEach(fromEntered);
+  (state.orders || []).forEach(o => { if (!o.deductedAt) fromEntered(o); });
+  nativeReady = true;
+}
+// after a change made in CHF terms, carry it into each account's own currency
+function syncNative() {
+  if (!nativeReady) return;
+  state.accounts.forEach(a => { if (isNative(a) && a.ccy && rates[a.ccy]) { const v = (Number(a.amountCHF) || 0) * rates[a.ccy]; a.amt = Math.round(v * 1e6) / 1e6; } });
+}
+// an account's balance in the selected currency (exact when it's the account's own)
+function acctDisplay(a) { return (isNative(a) && nativeReady && a.ccy === state.currency && a.amt != null) ? a.amt : chfToDisplay(a.amountCHF, state.currency, rates); }
 
 let state = load();
 // EUR is the default currency: the page always opens in EUR (the saved choice
@@ -893,16 +927,19 @@ const actions = {
   addAccount(type, name, displayAmount) {
     const trimmed = name.trim(); if (!trimmed || !isFinite(displayAmount)) return;
     const amountCHF = displayToChf(displayAmount, state.currency, rates);
-    state.accounts.push({ id: genId('acc'), type, name: trimmed, amountCHF });
-    pushActivity({ accountType: type, name: trimmed, deltaCHF: amountCHF, kind: 'add', accountId: state.accounts[state.accounts.length - 1].id });
+    state.accounts.push({ id: genId('acc'), type, name: trimmed, amountCHF, amt: displayAmount, ccy: state.currency });
+    pushActivity({ accountType: type, name: trimmed, deltaCHF: amountCHF, kind: 'add', accountId: state.accounts[state.accounts.length - 1].id, enteredAmount: displayAmount, enteredCurrency: state.currency });
     maybeSnapshotNw(); save(); render();
   },
   renameAccount(id, name) { const a = state.accounts.find(x => x.id === id); if (a) a.name = name.trim() || a.name; save(); render(); },
   setAccountAmount(id, displayAmount) {
     const acct = state.accounts.find(a => a.id === id); if (!acct || !isFinite(displayAmount)) return;
+    const prevDisplay = acctDisplay(acct);
     const next = Math.max(0, displayToChf(displayAmount, state.currency, rates));
     const delta = next - acct.amountCHF; acct.amountCHF = next;
-    if (Math.abs(delta) >= 0.005) pushActivity({ accountType: acct.type, name: acct.name, deltaCHF: delta, kind: 'edit', accountId: acct.id });
+    // typed in the selected currency: that becomes the account's own currency
+    if (isNative(acct)) { acct.ccy = state.currency; acct.amt = Math.max(0, displayAmount); }
+    if (Math.abs(delta) >= 0.005) pushActivity({ accountType: acct.type, name: acct.name, deltaCHF: delta, kind: 'edit', accountId: acct.id, enteredAmount: Math.abs(displayAmount - prevDisplay), enteredCurrency: state.currency });
     maybeSnapshotNw(); save(); render();
   },
   deleteAccount(id) {
@@ -1294,7 +1331,7 @@ function accountRowHtml(acct) {
     : '<span class="accountRowAmount" data-act="editAmt" data-id="' + acct.id + '" title="Tap to edit · type +500 to add, -200 to subtract, or a new total">' + esc(fmt(acct.amountCHF)) + '</span>';
   return '<div class="accountRow">' + nameCell + amtCell + '<button type="button" class="deleteBtn" data-act="delAccount" data-id="' + acct.id + '" title="Delete">×</button></div>';
 }
-function amtStr(acct) { const d = chfToDisplay(acct.amountCHF, state.currency, rates); return String(d.toFixed(d % 1 === 0 ? 0 : 2)); }
+function amtStr(acct) { const d = acctDisplay(acct); return String(d.toFixed(Math.abs(d % 1) < 0.005 ? 0 : 2)); }
 
 function accountCardHtml(cat, netWorth) {
   const items = state.accounts.filter(a => a.type === cat.key);
@@ -1361,7 +1398,8 @@ const KIND_LABELS = { add: 'add', edit: 'edit', delete: 'delete', in: 'money in'
 // the amount moved, then what that account held right after it
 function activityAmtHtml(e) {
   const sign = e.deltaCHF >= 0 ? '+' : '−'; const cls = e.deltaCHF >= 0 ? 'up' : 'down';
-  const main = fmt(Math.abs(e.deltaCHF)); // always in the selected currency, whatever it was entered in
+  // always in the selected currency; exact when that's the currency it was entered in
+  const main = (e.enteredCurrency === state.currency && e.enteredAmount != null) ? fmtMoney(e.enteredAmount, state.currency, { [state.currency]: 1 }) : fmt(Math.abs(e.deltaCHF));
   const acct = e.accountId ? state.accounts.find(a => a.id === e.accountId) : null;
   const bal = e.balanceAfterCHF != null
     ? '<span class="activityBal" title="Balance of ' + esc(acct ? acct.name : 'the account') + ' right after this">' + esc((acct && e.kind !== 'add' && acct.name !== e.name ? acct.name + ' · ' : '') + fmt(e.balanceAfterCHF)) + '</span>' : '';
@@ -1862,7 +1900,7 @@ function applyImport(kind, items) {
     const name = String((it && it.n) || '').trim() || 'Untitled';
     if (kind === 'statement') {
       const type = ['bank', 'stocks', 'crypto', 'other'].indexOf(it.t) >= 0 ? it.t : 'other';
-      state.accounts.push({ id: genId('acc'), type, name, amountCHF });
+      state.accounts.push({ id: genId('acc'), type, name, amountCHF, amt, ccy });
       pushActivity({ accountType: type, name, deltaCHF: amountCHF, kind: 'add' });
       n++;
     } else if (kind === 'subs') {
@@ -1986,8 +2024,8 @@ function commitAmt(id, val) {
   const acct = state.accounts.find(a => a.id === id); ui.edit = null;
   if (!acct) { render(); return; }
   const v = (val || '').trim();
-  if (v === '') { render(); return; }
-  let nextDisplay = chfToDisplay(acct.amountCHF, state.currency, rates);
+  if (v === '' || v === amtStr(acct)) { render(); return; } // unchanged: keep the exact stored value
+  let nextDisplay = acctDisplay(acct);
   if (/^[+\-]\s*\d/.test(v)) { const delta = parseFloat(v.replace(/\s+/g, '')); if (!isNaN(delta)) nextDisplay += delta; }
   else { const n = parseFloat(v); if (!isNaN(n)) nextDisplay = n; }
   actions.setAccountAmount(id, Math.max(0, nextDisplay));
@@ -2200,6 +2238,7 @@ document.addEventListener('click', e => {
  * ============================================================ */
 // last known exchange rates, so values are right before the network answers
 try { const fx = JSON.parse(localStorage.getItem(FX_CACHE_KEY) || 'null'); if (fx && fx.rates && fx.rates.BRL) { rates = Object.assign({}, DEFAULT_RATES, fx.rates); ratesReal = true; } } catch (e) {}
+rebaseToRates();
 refreshFixed();
 maybeSnapshotNw(); save();
 loadCdi();
@@ -2210,6 +2249,7 @@ fetch('https://open.er-api.com/v6/latest/CHF')
     if (data && data.rates) {
       rates = { CHF: 1, USD: data.rates.USD || 1, EUR: data.rates.EUR || 1, GBP: data.rates.GBP || 1, BRL: data.rates.BRL || 1 };
       ratesReal = true;
+      rebaseToRates(); save(); // balances keep their own-currency value; conversions use the new rates
       try { localStorage.setItem(FX_CACHE_KEY, JSON.stringify({ rates, ts: Date.now() })); localStorage.setItem('dash_fx_v1', JSON.stringify({ eur: rates.EUR, ts: Date.now() })); } catch (e) {}
       refreshFixed();
       render();
