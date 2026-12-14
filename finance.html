@@ -292,6 +292,8 @@ body {
 .chartStatsRow { display:grid; grid-template-columns: repeat(4,1fr); gap: var(--space-3); margin-top: var(--space-4); padding-top: var(--space-4); border-top: 1px solid var(--border); }
 .chartStat { display:flex; flex-direction:column; gap: 3px; }
 .chartStatLabel { font-family: var(--font-mono); font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+.chartStatFix, .chartStatSub { font-family: var(--font-mono); font-size: 9px; color: var(--muted); padding: 0; text-align: left; }
+.chartStatFix:hover { color: var(--neg); }
 .chartStatVal { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--fg); }
 
 /* Donut */
@@ -586,12 +588,25 @@ const ACTIVITY_MAX = 50;
 const NW_HISTORY_MAX = 500;
 const NW_COALESCE_MS = 120000;
 // collapse bursts of snapshots (seconds apart) into their final value
+// a lone point far from both neighbours that agree with each other = a mistake that
+// was fixed right after (money counted twice, a typo): not a real high or low
+function dropSpikes(h) {
+  let out = (h || []).slice(), changed = true;
+  while (changed) {
+    changed = false;
+    for (let i = 1; i < out.length - 1; i++) {
+      const a = out[i - 1].v, b = out[i].v, c = out[i + 1].v, ref = Math.max(Math.abs(a), Math.abs(c), 1);
+      if (Math.abs(a - c) <= ref * 0.01 && Math.abs(b - a) > ref * 0.03 && Math.sign(b - a) === Math.sign(b - c)) { out.splice(i, 1); changed = true; break; }
+    }
+  }
+  return out;
+}
 function cleanNwHistory(h) {
   const out = [];
   (h || []).filter(p => p && isFinite(p.v) && isFinite(p.t)).sort((a, b) => a.t - b.t).forEach(p => {
     const last = out[out.length - 1];
-    if (last && p.t - last.t < NW_COALESCE_MS) { last.t = p.t; last.v = p.v; }
-    else out.push({ t: p.t, v: p.v });
+    if (last && p.t - last.t < NW_COALESCE_MS) { last.t = p.t; last.v = p.v; if (p.x) last.x = p.x; }
+    else out.push(p.x ? { t: p.t, v: p.v, x: p.x } : { t: p.t, v: p.v });
     const prev = out[out.length - 2], cur = out[out.length - 1];
     if (prev && Math.abs(prev.v - cur.v) < 0.005) out.pop();
   });
@@ -769,6 +784,7 @@ let state = load();
 if (state.currency !== 'EUR' || !state.eurDefault) { state.currency = 'EUR'; state.eurDefault = true; save(); }
 // one-time: drop the spikes half-finished changes left in the history
 if (!state.nwClean1) { state.netWorthHistory = cleanNwHistory(state.netWorthHistory); state.nwClean1 = true; save(); }
+if (!state.nwClean2) { state.netWorthHistory = dropSpikes(cleanNwHistory(state.netWorthHistory)); state.nwClean2 = true; save(); }
 (state.activity || []).forEach(e => { if (!e.id) e.id = genId('act'); });
 let rates = Object.assign({}, DEFAULT_RATES);
 
@@ -811,7 +827,26 @@ const ui = {
 function fmt(chf) { return fmtMoney(chf, state.currency, rates); }
 
 /* ---- NW snapshot ---- */
+// Fixing a past entry (edit / delete / restore) is a correction, not something that
+// happened now: the history from that entry's time on moves by the same amount, so
+// a mistake never leaves a fake peak or dip behind.
+let histFix = null;
+function beginHistFix(ts) {
+  if (!histFix) histFix = { ts: ts || Date.now(), nw0: netWorthChf(state.accounts) };
+  else histFix.ts = Math.min(histFix.ts, ts || Date.now());
+}
+function applyHistFix() {
+  if (!histFix) return; const fx = histFix; histFix = null;
+  const diff = netWorthChf(state.accounts) - fx.nw0;
+  if (Math.abs(diff) < 0.005) return;
+  state.netWorthHistory.forEach(p => { if (p.t >= fx.ts - 1000) p.v = Math.max(0, p.v + diff); });
+}
+// exchange rates of the moment, so a past value shows what it was worth then
+function snapRates() { return ratesReal ? { EUR: +rates.EUR.toFixed(6), USD: +rates.USD.toFixed(6), GBP: +rates.GBP.toFixed(6), BRL: +rates.BRL.toFixed(6) } : undefined; }
+// a snapshot in the selected currency, at that day's rate when it was recorded
+function snapVal(p) { const r = state.currency === 'CHF' ? 1 : (p.x && p.x[state.currency]) || rates[state.currency] || 1; return (p.v || 0) * r; }
 function maybeSnapshotNw() {
+  applyHistFix();
   const total = netWorthChf(state.accounts);
   const h = state.netWorthHistory;
   const last = h[h.length - 1];
@@ -819,12 +854,12 @@ function maybeSnapshotNw() {
   // changes seconds apart are one change (a transfer touches two accounts, a typo gets fixed):
   // keep only where it ended up, so half-finished states never become a peak or a dip
   if (last && Date.now() - last.t < NW_COALESCE_MS) {
-    last.t = Date.now(); last.v = total;
+    last.t = Date.now(); last.v = total; const x = snapRates(); if (x) last.x = x;
     const prev = h[h.length - 2];
     if (prev && Math.abs((prev.v || 0) - total) < 0.005) h.pop();
     return;
   }
-  h.push({ t: Date.now(), v: total });
+  h.push({ t: Date.now(), v: total, x: snapRates() });
   if (h.length > NW_HISTORY_MAX) h.splice(0, h.length - NW_HISTORY_MAX);
 }
 // keep "balance right after" in the account's own currency too (R$ for a Caixinha),
@@ -1043,6 +1078,7 @@ const actions = {
   editLogEntry(id, input) {
     const e = state.activity.find(x => x.id === id); if (!e || ['add', 'edit', 'delete'].indexOf(e.kind) < 0) return false;
     if (!isFinite(input.amount) || input.amount < 0) return false;
+    beginHistFix(e.ts);
     const sign = e.kind === 'add' ? 1 : e.kind === 'delete' ? -1 : (e.deltaCHF < 0 ? -1 : 1);
     const delta = sign * displayToChf(input.amount, input.currency, rates);
     const acct = e.kind !== 'delete' && e.accountId ? state.accounts.find(a => a.id === e.accountId) : null;
@@ -1058,8 +1094,16 @@ const actions = {
   // only takes the line out of the activity list; balances stay as they are
   removeLogEntry(id) { state.activity = state.activity.filter(x => x.id !== id); save(); render(); },
   // bring a deleted account back, with the amount shown on its delete event
+  // take a wrong peak / dip out of the history (every point at that value)
+  dropExtreme(which) {
+    const h = state.netWorthHistory; if (!h.length) return;
+    const vals = h.map(snapVal), ext = which === 'high' ? Math.max.apply(null, vals) : Math.min.apply(null, vals);
+    state.netWorthHistory = h.filter((p, i) => Math.abs(vals[i] - ext) > 0.005);
+    save(); render();
+  },
   restoreAccount(id) {
     const e = state.activity.find(x => x.id === id); if (!e || e.kind !== 'delete') return;
+    beginHistFix(e.ts);
     const amountCHF = Math.abs(e.deltaCHF || 0);
     let acct = e.deletedAcct ? JSON.parse(JSON.stringify(e.deletedAcct)) : { type: e.accountType || 'other', name: e.name || 'Account' };
     if (state.accounts.some(a => a.id === acct.id) || !acct.id) acct.id = genId('acc');
@@ -1162,6 +1206,7 @@ const actions = {
     const e = state.activity.find(x => x.id === id); if (!e || (e.kind !== 'in' && e.kind !== 'out')) return false;
     const newAcct = state.accounts.find(a => a.id === input.accountId);
     if (!newAcct || !isFinite(input.amount) || input.amount <= 0) return false;
+    beginHistFix(e.ts); if (input.date) beginHistFix(parseIso(input.date).getTime());
     const link = flowLink(e);
     const oldAcct = state.accounts.find(a => a.id === e.accountId);
     if (oldAcct) { oldAcct.amountCHF = Math.max(0, oldAcct.amountCHF - e.deltaCHF); shiftBalances(oldAcct.id, e.ts, -e.deltaCHF, e.id); }
@@ -1195,6 +1240,7 @@ const actions = {
   editFixedEntry(id, input) {
     const e = state.activity.find(x => x.id === id); const L = fixedLink(e);
     if (!L || !isFinite(input.amount) || input.amount <= 0) return false;
+    beginHistFix(e.ts); if (input.date) beginHistFix(parseIso(input.date).getTime());
     const brlRate = rates.BRL || 1;
     const brl = input.currency === 'BRL' ? input.amount : displayToChf(input.amount, input.currency, rates) * brlRate;
     const oldGross = Math.abs(L.move.brl);
@@ -1220,6 +1266,7 @@ const actions = {
   },
   deleteFixedEntry(id) {
     const e = state.activity.find(x => x.id === id); const L = fixedLink(e); if (!L) return;
+    beginHistFix(e.ts);
     if (L.bankEntry) { flowLink(L.bankEntry); return actions.deleteFlow(L.bankEntry.id); }
     L.acct.moves = L.acct.moves.filter(m => m !== L.move);
     if (!ratesReal) L.acct.amountCHF = Math.max(0, L.acct.amountCHF - e.deltaCHF);
@@ -1228,6 +1275,7 @@ const actions = {
   },
   deleteFlow(id) {
     const e = state.activity.find(x => x.id === id); if (!e || (e.kind !== 'in' && e.kind !== 'out')) return;
+    beginHistFix(e.ts);
     const link = flowLink(e);
     const acct = state.accounts.find(a => a.id === e.accountId);
     if (acct) { acct.amountCHF = Math.max(0, acct.amountCHF - e.deltaCHF); shiftBalances(acct.id, e.ts, -e.deltaCHF, e.id); }
@@ -1421,31 +1469,37 @@ function chartHtml() {
   const seg = CHART_PERIODS.map(p => '<button type="button" class="periodBtn ' + (p.key === ui.chartPeriod ? 'periodBtnActive' : '') + '" data-act="chartPeriod" data-p="' + p.key + '">' + p.label + '</button>').join('');
   const periodToggle = '<div class="periodSeg">' + seg + '</div>';
 
+  const money = v => fmtMoney(v, state.currency, { [state.currency]: 1 });
   function statsRow(hist) {
     if (!hist.length) return '<div class="chartStatsRow">' + stat('1% of NW','-') + stat('All-time high','-') + stat('All-time low','-') + stat('Snapshots','0') + '</div>';
-    const vals = hist.map(p => p.v), last = vals[vals.length - 1];
-    const all = full.map(p => p.v).concat([netWorthChf(state.accounts)]);
-    return '<div class="chartStatsRow">' + stat('1% of NW', fmt(last/100)) + stat('All-time high', fmt(Math.max.apply(null, all))) + stat('All-time low', fmt(Math.min.apply(null, all))) + stat('Snapshots', String(hist.length)) + '</div>';
+    const now = chfToDisplay(netWorthChf(state.accounts), state.currency, rates);
+    // all-time: the whole history (each point at its own day's rate) and right now
+    const past = full.map(snapVal), all = past.concat([now]);
+    const hi = Math.max.apply(null, all), lo = Math.min.apply(null, all);
+    const when = v => { const i = past.findIndex(x => Math.abs(x - v) < 0.005); return i >= 0 && Math.abs(now - v) >= 0.005 ? full[i].t : null; };
+    const hiT = when(hi), loT = when(lo);
+    const fix = (w, t) => t ? '<button type="button" class="linkAction chartStatFix" data-act="dropExtreme" data-w="' + w + '" title="Remove this ' + (w === 'high' ? 'peak' : 'dip') + ' from the history if it was a mistake">' + new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ' · remove</button>' : '<span class="chartStatSub">now</span>';
+    return '<div class="chartStatsRow">' + stat('1% of NW', money(now / 100)) + stat('All-time high', money(hi), fix('high', hiT)) + stat('All-time low', money(lo), fix('low', loT)) + stat('Snapshots', String(hist.length)) + '</div>';
   }
-  function stat(l, v) { return '<div class="chartStat"><span class="chartStatLabel">' + esc(l) + '</span><span class="chartStatVal">' + esc(v) + '</span></div>'; }
+  function stat(l, v, sub) { return '<div class="chartStat"><span class="chartStatLabel">' + esc(l) + '</span><span class="chartStatVal">' + esc(v) + '</span>' + (sub || '') + '</div>'; }
 
   if (history.length < 1) {
     return '<div class="chartWrap"><div class="chartHead"><span class="chartLabel">' + (activePeriod.key === 'ALL' ? 'All-time' : activePeriod.label) + '</span>' + periodToggle + '</div><div class="chartEmpty">Add or edit an asset to start tracking net worth over time.</div>' + statsRow(history) + '</div>';
   }
-  const first = history[0].v, last = history[history.length - 1].v, change = last - first;
+  const first = snapVal(history[0]), last = snapVal(history[history.length - 1]), change = last - first;
   const direction = Math.abs(change) < 0.005 ? 'flat' : change > 0 ? 'up' : 'down';
   const color = direction === 'up' ? 'var(--pos)' : direction === 'down' ? 'var(--neg)' : 'var(--muted)';
   let deltaLabel = '-';
   if (direction === 'flat') deltaLabel = 'Flat';
-  else if (Math.abs(first) < 0.5) deltaLabel = (change > 0 ? '+' : '−') + fmt(Math.abs(change));
+  else if (Math.abs(first) < 0.5) deltaLabel = (change > 0 ? '+' : '−') + money(Math.abs(change));
   else { const pct = (change / Math.abs(first)) * 100, absPct = Math.abs(pct); const pctStr = absPct >= 100 ? absPct.toFixed(0) : absPct >= 10 ? absPct.toFixed(1) : absPct.toFixed(2); deltaLabel = (change > 0 ? '+' : '−') + pctStr + '%'; }
 
-  const vals = history.map(p => p.v), minV = Math.min.apply(null, vals), maxV = Math.max.apply(null, vals);
+  const vals = history.map(snapVal), minV = Math.min.apply(null, vals), maxV = Math.max.apply(null, vals);
   const range = (maxV - minV) || Math.max(1, Math.abs(maxV));
   let lineD = '', areaD = '';
   if (history.length === 1) { const y = H/2; lineD = 'M0,' + y + ' L' + W + ',' + y; areaD = lineD + ' L' + W + ',' + H + ' L0,' + H + ' Z'; }
   else {
-    const points = history.map((p, i) => ({ x: (i/(history.length-1))*W, y: H - PAD - ((p.v - minV)/range)*(H - PAD*2) }));
+    const points = history.map((p, i) => ({ x: (i/(history.length-1))*W, y: H - PAD - ((vals[i] - minV)/range)*(H - PAD*2) }));
     lineD = smoothPath(points); const lp = points[points.length-1], fp = points[0]; areaD = lineD + ' L' + lp.x + ',' + H + ' L' + fp.x + ',' + H + ' Z';
   }
   return '<div class="chartWrap"><div class="chartHead"><div class="chartHeadLeft"><span class="chartLabel">' + (activePeriod.key === 'ALL' ? 'All-time' : activePeriod.label) + '</span>'
@@ -2403,6 +2457,7 @@ document.addEventListener('click', e => {
       ui.drafts.flowEdit = { dir: e.kind, amt: String(Math.round(amt * 100) / 100), ccy: state.currency, bank: e.accountId || '', note: /^Transfer (in|out)$/.test(e.name || '') ? '' : (e.name || ''), date: isoDay(new Date(e.ts)) };
       render(); break;
     }
+    case 'dropExtreme': { const w = btn.dataset.w; if (confirm('Remove this all-time ' + (w === 'high' ? 'high' : 'low') + ' from the net worth history? Use this only if it came from a mistake.')) actions.dropExtreme(w); break; }
     case 'restoreAcct': ui.flowEdit = null; actions.restoreAccount(id); break;
     case 'delLogEntry': { const e = state.activity.find(x => x.id === id); if (!e) break; if (!confirm('Remove "' + (e.name || 'this event') + '" from the activity list? Balances stay as they are.')) break; ui.flowEdit = null; actions.removeLogEntry(id); break; }
     case 'flowEditDir': ui.drafts.flowEdit.dir = btn.dataset.dir; render(); break;
