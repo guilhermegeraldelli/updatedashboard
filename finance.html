@@ -773,19 +773,35 @@ function maybeSnapshotNw() {
   h.push({ t: Date.now(), v: total });
   if (h.length > NW_HISTORY_MAX) h.splice(0, h.length - NW_HISTORY_MAX);
 }
+// keep "balance right after" in the account's own currency too (R$ for a Caixinha),
+// so it shows the exact figure there and today's rate elsewhere
+function setBalNative(e) {
+  if (!e || e.balanceAfterCHF == null) return;
+  const a = state.accounts.find(x => x.id === e.accountId);
+  const ccy = a ? (a.type === 'fixed' ? 'BRL' : a.ccy) : null;
+  if (ccy && rates[ccy] && ratesReal) { e.balCcy = ccy; e.balAmt = Math.round(e.balanceAfterCHF * rates[ccy] * 100) / 100; }
+}
+function balStr(e) {
+  if (e.balAmt != null && e.balCcy && rates[e.balCcy]) {
+    if (e.balCcy === state.currency) return fmtMoney(e.balAmt, state.currency, { [state.currency]: 1 });
+    if (ratesReal) return fmt(e.balAmt / rates[e.balCcy]);
+  }
+  return fmt(e.balanceAfterCHF);
+}
 function pushActivity(entry) {
   // remember what the account holds right after this change, shown under the amount
   if (entry.accountId && entry.balanceAfterCHF == null && entry.kind !== 'delete') {
     const a = state.accounts.find(x => x.id === entry.accountId);
     if (a) entry.balanceAfterCHF = a.amountCHF;
   }
-  state.activity.push(Object.assign({ id: genId('act'), ts: Date.now() }, entry));
+  const pushed = Object.assign({ id: genId('act'), ts: Date.now() }, entry);
+  state.activity.push(pushed); setBalNative(pushed);
   if (state.activity.length > ACTIVITY_MAX) state.activity.splice(0, state.activity.length - ACTIVITY_MAX);
 }
 
 // move the "balance right after" of later entries of one account by d
 function shiftBalances(acctId, ts, d, exceptId) {
-  state.activity.forEach(x => { if (x.accountId === acctId && x.id !== exceptId && x.ts > ts && x.balanceAfterCHF != null) x.balanceAfterCHF += d; });
+  state.activity.forEach(x => { if (x.accountId === acctId && x.id !== exceptId && x.ts > ts && x.balanceAfterCHF != null) { x.balanceAfterCHF += d; if (x.balAmt != null && rates[x.balCcy]) x.balAmt = Math.round((x.balAmt + d * rates[x.balCcy]) * 100) / 100; } });
 }
 // a money in / out that is the bank side of a Caixinha deposit / redemption:
 // the Caixinha, its move and its own activity entry
@@ -804,6 +820,22 @@ function flowLink(e) {
     }
   }
   return acct && move ? { acct, move, entry } : null;
+}
+
+// a Caixinha "saved" / "redeemed" entry: its Caixinha, its move and the bank side (if any)
+function fixedLink(e) {
+  if (!e || e.accountType !== 'fixed' || (e.kind !== 'save' && e.kind !== 'redeem')) return null;
+  const acct = state.accounts.find(a => a.id === e.accountId && a.type === 'fixed'); if (!acct) return null;
+  let move = e.moveId ? (acct.moves || []).find(m => m.id === e.moveId) : null;
+  if (!move) {
+    const day = isoDay(new Date(e.ts)), want = e.kind === 'save' ? e.enteredAmount : -e.enteredAmount;
+    move = (acct.moves || []).find(m => m.t === day && Math.abs(m.brl - want) < 0.005) || null;
+    if (move) e.moveId = move.id;
+  }
+  if (!move) return null;
+  const bankEntry = state.activity.find(x => x !== e && x.accountType !== 'fixed' && ((e.moveId && x.moveId === e.moveId) || (x.ts === e.ts && /^[→←] /.test(x.name || '')))) || null;
+  if (bankEntry && !bankEntry.moveId) bankEntry.moveId = move.id;
+  return { acct, move, bankEntry };
 }
 
 /* ============================================================
@@ -1048,6 +1080,7 @@ const actions = {
     Object.assign(e, { accountId: newAcct.id, accountType: newAcct.type, deltaCHF: delta, kind: dir, enteredAmount: input.amount, enteredCurrency: input.currency,
       name: link ? e.name : (input.note || fallback) });
     e.balanceAfterCHF = newAcct.amountCHF - state.activity.reduce((t, x) => t + (x.accountId === newAcct.id && x.id !== e.id && x.ts > e.ts && x.kind !== 'delete' ? (x.deltaCHF || 0) : 0), 0);
+    setBalNative(e);
     if (link) {
       const brl = abs * (rates.BRL || 1), day = isoDay(new Date(e.ts));
       if (link.move.brl > 0) link.move.brl = brl; else link.move.net = brl;
@@ -1056,11 +1089,47 @@ const actions = {
         const before = link.acct.amountCHF; refreshFixed();
         if (!ratesReal && link.move.brl > 0) link.acct.amountCHF = Math.max(0, before - link.entry.deltaCHF + brl / (rates.BRL || 1));
         link.entry.ts = e.ts; link.entry.deltaCHF = link.move.brl / (rates.BRL || 1); link.entry.enteredAmount = Math.abs(link.move.brl);
-        link.entry.balanceAfterCHF = null; link.entry.balanceAfterCHF = link.acct.amountCHF;
+        link.entry.balanceAfterCHF = link.acct.amountCHF; setBalNative(link.entry);
       } else refreshFixed();
     }
     state.activity.sort((a, b) => a.ts - b.ts);
     maybeSnapshotNw(); save(); render(); return true;
+  },
+  // Change a Caixinha deposit / redemption (amount in any currency, kept in R$; date).
+  // The bank it came from / went to follows.
+  editFixedEntry(id, input) {
+    const e = state.activity.find(x => x.id === id); const L = fixedLink(e);
+    if (!L || !isFinite(input.amount) || input.amount <= 0) return false;
+    const brlRate = rates.BRL || 1;
+    const brl = input.currency === 'BRL' ? input.amount : displayToChf(input.amount, input.currency, rates) * brlRate;
+    const oldGross = Math.abs(L.move.brl);
+    if (L.move.brl < 0) {
+      // redemption: the amount is what came out; the bank got the same share after taxes
+      const ratio = oldGross > 0 ? brl / oldGross : 1;
+      L.move.brl = -brl;
+      if (L.move.net != null) L.move.net = L.move.net * ratio;
+      if (L.bankEntry) return actions.editFlow(L.bankEntry.id, { dir: L.bankEntry.kind, amount: L.move.net != null ? L.move.net : brl, currency: 'BRL', accountId: L.bankEntry.accountId, date: input.date });
+    } else {
+      if (L.bankEntry) return actions.editFlow(L.bankEntry.id, { dir: L.bankEntry.kind, amount: brl, currency: 'BRL', accountId: L.bankEntry.accountId, date: input.date });
+      L.move.brl = brl;
+    }
+    // no bank side: just the Caixinha
+    L.move.t = input.date || L.move.t;
+    if (input.date && input.date !== isoDay(new Date(e.ts))) e.ts = input.date === todayIso() ? Date.now() : parseIso(input.date).getTime() + 12 * 3600e3;
+    const before = L.acct.amountCHF; refreshFixed();
+    if (!ratesReal) L.acct.amountCHF = Math.max(0, before - e.deltaCHF + L.move.brl / brlRate);
+    e.deltaCHF = L.move.brl / brlRate; e.enteredAmount = Math.abs(L.move.brl); e.enteredCurrency = 'BRL';
+    e.balanceAfterCHF = L.acct.amountCHF; setBalNative(e);
+    state.activity.sort((a, b) => a.ts - b.ts);
+    maybeSnapshotNw(); save(); render(); return true;
+  },
+  deleteFixedEntry(id) {
+    const e = state.activity.find(x => x.id === id); const L = fixedLink(e); if (!L) return;
+    if (L.bankEntry) { flowLink(L.bankEntry); return actions.deleteFlow(L.bankEntry.id); }
+    L.acct.moves = L.acct.moves.filter(m => m !== L.move);
+    if (!ratesReal) L.acct.amountCHF = Math.max(0, L.acct.amountCHF - e.deltaCHF);
+    state.activity = state.activity.filter(x => x !== e);
+    refreshFixed(); maybeSnapshotNw(); save(); render();
   },
   deleteFlow(id) {
     const e = state.activity.find(x => x.id === id); if (!e || (e.kind !== 'in' && e.kind !== 'out')) return;
@@ -1396,13 +1465,27 @@ function stocksCardHtml(netWorth) {
 
 const KIND_LABELS = { add: 'add', edit: 'edit', delete: 'delete', in: 'money in', out: 'money out', save: 'saved', redeem: 'redeemed' };
 // the amount moved, then what that account held right after it
+function entryAmtStr(e) {
+  if (e.enteredAmount != null && e.enteredCurrency && rates[e.enteredCurrency]) {
+    if (e.enteredCurrency === state.currency) return fmtMoney(e.enteredAmount, state.currency, { [state.currency]: 1 });
+    if (ratesReal) return fmt(Number(e.enteredAmount) / rates[e.enteredCurrency]);
+  }
+  return fmt(Math.abs(e.deltaCHF));
+}
+// the amount of an entry in the selected currency, as a number for an edit field
+function entryAmtNum(e) {
+  if (e.enteredAmount != null && e.enteredCurrency && rates[e.enteredCurrency])
+    return e.enteredCurrency === state.currency ? Number(e.enteredAmount) : chfToDisplay(Number(e.enteredAmount) / rates[e.enteredCurrency], state.currency, rates);
+  return chfToDisplay(Math.abs(e.deltaCHF), state.currency, rates);
+}
 function activityAmtHtml(e) {
   const sign = e.deltaCHF >= 0 ? '+' : '−'; const cls = e.deltaCHF >= 0 ? 'up' : 'down';
-  // always in the selected currency; exact when that's the currency it was entered in
-  const main = (e.enteredCurrency === state.currency && e.enteredAmount != null) ? fmtMoney(e.enteredAmount, state.currency, { [state.currency]: 1 }) : fmt(Math.abs(e.deltaCHF));
+  // always in the selected currency, from the amount as it was entered (exact in
+  // that currency, at today's rate in the others)
+  const main = entryAmtStr(e);
   const acct = e.accountId ? state.accounts.find(a => a.id === e.accountId) : null;
   const bal = e.balanceAfterCHF != null
-    ? '<span class="activityBal" title="Balance of ' + esc(acct ? acct.name : 'the account') + ' right after this">' + esc((acct && e.kind !== 'add' && acct.name !== e.name ? acct.name + ' · ' : '') + fmt(e.balanceAfterCHF)) + '</span>' : '';
+    ? '<span class="activityBal" title="Balance of ' + esc(acct ? acct.name : 'the account') + ' right after this">' + esc((acct && e.kind !== 'add' && acct.name !== e.name ? acct.name + ' · ' : '') + balStr(e)) + '</span>' : '';
   return '<span class="activityAmtCol"><span class="activityAmt ' + cls + '">' + sign + esc(main) + '</span>' + bal + '</span>';
 }
 function flowEditHtml(e) {
@@ -1421,10 +1504,25 @@ function flowEditHtml(e) {
     + '<button type="button" class="linkAction" data-act="cancelFlow">Cancel</button>'
     + '<button type="button" class="linkAction danger" data-act="delFlow" data-id="' + e.id + '">Delete</button></div></div>';
 }
+function fixedEditHtml(e, L) {
+  const d = ui.drafts.flowEdit; const isOut = L.move.brl < 0;
+  const bank = L.bankEntry ? state.accounts.find(a => a.id === L.bankEntry.accountId) : null;
+  return '<div class="flowEdit"><div class="flowEditHead">Edit · ' + esc(e.name || '') + '</div><div class="addGrid flowEditGrid">'
+    + '<input class="quickAddInput" type="number" inputmode="decimal" step="0.01" min="0" placeholder="' + (isOut ? 'Amount redeemed' : 'Amount saved') + '" value="' + esc(d.amt) + '" data-draft="flowEdit.amt" data-enter="saveFlow" />'
+    + '<select class="quickAddInput" data-draft="flowEdit.ccy" title="Currency">' + CURRENCIES.map(c => '<option value="' + c + '"' + (c === d.ccy ? ' selected' : '') + '>' + ccyLabel(c) + '</option>').join('') + '</select>'
+    + '<input class="quickAddInput" type="text" value="' + esc(bank ? (isOut ? 'Into ' : 'From ') + bank.name : 'No bank linked') + '" disabled />'
+    + '<input class="quickAddInput" type="text" value="' + esc(L.acct.name + ' · ' + (isOut ? 'redeemed' : 'saved')) + '" disabled />'
+    + '<input class="quickAddInput" type="date" title="Date" value="' + esc(d.date) + '" max="' + todayIso() + '" data-draft="flowEdit.date" />'
+    + '</div><div class="flowEditBtns">'
+    + '<button type="button" class="quickAddBtn" data-act="saveFlow">Save changes</button>'
+    + '<button type="button" class="linkAction" data-act="cancelFlow">Cancel</button>'
+    + '<button type="button" class="linkAction danger" data-act="delFlow" data-id="' + e.id + '">Delete</button></div></div>';
+}
 function activityRowHtml(e, ctx) {
   const kind = KIND_LABELS[e.kind] || 'add';
-  const editable = (e.kind === 'in' || e.kind === 'out') && e.id;
-  if (editable && ui.flowEdit && ui.flowEdit.id === e.id && ui.flowEdit.ctx === ctx) return flowEditHtml(e);
+  const fixedL = (e.kind === 'save' || e.kind === 'redeem') ? fixedLink(e) : null;
+  const editable = ((e.kind === 'in' || e.kind === 'out') || fixedL) && e.id;
+  if (editable && ui.flowEdit && ui.flowEdit.id === e.id && ui.flowEdit.ctx === ctx) return fixedL ? fixedEditHtml(e, fixedL) : flowEditHtml(e);
   const acts = editable ? '<span class="activityActs"><button type="button" class="iconBtn" data-act="editFlow" data-id="' + e.id + '" data-ctx="' + ctx + '" title="Edit">✎</button></span>' : '';
   return '<div class="activityRow' + (editable ? ' activityRowEd' : '') + '"><span class="activityBar" style="background:' + (TYPE_COLORS[e.accountType] || TYPE_COLORS.other) + '"></span><div class="activityInfo"><div class="activityName">' + esc(e.name || '(unnamed)') + '</div><div class="activityMeta">' + (TYPE_LABELS[e.accountType] || 'Other') + ' · ' + kind + '</div></div>' + activityAmtHtml(e) + '<span class="activityDate">' + formatActivityDate(e.ts) + '</span>' + acts + '</div>';
 }
@@ -2177,7 +2275,7 @@ document.addEventListener('click', e => {
     case 'editFlow': {
       const e = state.activity.find(x => x.id === id); if (!e) break;
       // start from the amount in the selected currency
-      const amt = chfToDisplay(Math.abs(e.deltaCHF), state.currency, rates);
+      const amt = entryAmtNum(e);
       ui.flowEdit = { id, ctx: btn.dataset.ctx };
       ui.drafts.flowEdit = { dir: e.kind, amt: String(Math.round(amt * 100) / 100), ccy: state.currency, bank: e.accountId || '', note: /^Transfer (in|out)$/.test(e.name || '') ? '' : (e.name || ''), date: isoDay(new Date(e.ts)) };
       render(); break;
@@ -2188,6 +2286,13 @@ document.addEventListener('click', e => {
       if (!ui.flowEdit) break;
       const d = ui.drafts.flowEdit; const a = parseFloat(d.amt);
       if (isNaN(a) || a <= 0) break;
+      const fe = state.activity.find(x => x.id === ui.flowEdit.id);
+      if (fe && fe.accountType === 'fixed') {
+        if (!ratesReal) { alert('Exchange rates are still loading. Try again in a second.'); break; }
+        const fid = ui.flowEdit.id; ui.flowEdit = null;
+        if (!actions.editFixedEntry(fid, { amount: a, currency: d.ccy, date: d.date || todayIso() })) render();
+        break;
+      }
       if (!d.bank) { alert('Pick the bank account the money ' + (d.dir === 'out' ? 'left.' : 'went into.')); break; }
       if (!ratesReal && d.ccy !== 'CHF') { alert('Exchange rates are still loading. Try again in a second.'); break; }
       const fid = ui.flowEdit.id; ui.flowEdit = null;
@@ -2197,7 +2302,7 @@ document.addEventListener('click', e => {
     case 'delFlow': {
       const e = state.activity.find(x => x.id === id); if (!e) break;
       if (!confirm('Delete "' + (e.name || 'this entry') + '"? The bank balance goes back to what it was without it.')) break;
-      ui.flowEdit = null; actions.deleteFlow(id); break;
+      ui.flowEdit = null; if (e.accountType === 'fixed') actions.deleteFixedEntry(id); else actions.deleteFlow(id); break;
     }
     case 'addFlow': {
       const d = ui.drafts.flow; const a = parseFloat(d.amt); const ccy = d.ccy || state.currency;
