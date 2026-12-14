@@ -372,6 +372,19 @@ body {
 
 .flowList { margin-top: var(--space-3); }
 .flowList .activityRow:last-child { border-bottom: 0; }
+.activityRow.activityRowEd { grid-template-columns: 4px minmax(0,1fr) auto auto auto; }
+.activityActs { display:flex; gap: 4px; }
+.flowEdit { padding: 10px 0 12px; border-bottom: 1px solid var(--border); }
+.flowEdit:last-child { border-bottom: 0; }
+.flowEditHead { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+.addGrid.flowEditGrid { grid-template-columns: repeat(6, minmax(0,1fr)); }
+.flowEditGrid > :nth-child(1) { grid-column: span 2; } .flowEditGrid > :nth-child(2) { grid-column: span 1; } .flowEditGrid > :nth-child(3) { grid-column: span 3; }
+.flowEditGrid > :nth-child(4) { grid-column: span 3; } .flowEditGrid > :nth-child(5) { grid-column: span 3; }
+.flowEditGrid .quickAddInput { min-width: 0; }
+.flowEditBtns { display:flex; gap: 8px; align-items:center; margin-top: 8px; }
+.flowEditBtns .quickAddBtn { min-height: 36px; padding: 0 16px; }
+.flowEditBtns .linkAction.danger { margin-left:auto; color: var(--neg); }
+@media (max-width: 720px) { .addGrid.flowEditGrid { grid-template-columns: repeat(2, minmax(0,1fr)); } .flowEditGrid > * { grid-column: span 1 !important; } .flowEditGrid > :nth-child(3), .flowEditGrid > :nth-child(4) { grid-column: span 2 !important; } }
 .fixedCard { grid-column: 1 / -1; }
 .fixedList { display:flex; flex-direction:column; gap: var(--space-3); }
 .fixedItem { padding: var(--space-4); border-radius: var(--radius-md); background: var(--surface-2); display:flex; flex-direction:column; gap: var(--space-3); }
@@ -668,6 +681,7 @@ let state = load();
 if (state.currency !== 'EUR' || !state.eurDefault) { state.currency = 'EUR'; state.eurDefault = true; save(); }
 // one-time: drop the spikes half-finished changes left in the history
 if (!state.nwClean1) { state.netWorthHistory = cleanNwHistory(state.netWorthHistory); state.nwClean1 = true; save(); }
+(state.activity || []).forEach(e => { if (!e.id) e.id = genId('act'); });
 let rates = Object.assign({}, DEFAULT_RATES);
 
 /* ---- API keys / settings (stored only in this browser) ---- */
@@ -698,10 +712,12 @@ const ui = {
     order: { mode: 'incoming', name: '', cost: '', from: '', arrival: '' },
     wish: { name: '', amount: '' },
     flow: { dir: 'in', amt: '', ccy: '', bank: '', note: '', date: '' },
+    flowEdit: { dir: 'in', amt: '', ccy: '', bank: '', note: '', date: '' },
     fixedAdd: { name: '', pct: '115', brl: '', bank: '', date: '' },
     fixedMove: { brl: '', bank: '', date: '' },
   },
   fixedOpen: null,   // { id, mode:'in'|'out' }
+  flowEdit: null,    // { id, ctx:'flow'|'log' } — the money in / out being edited
 };
 
 function fmt(chf) { return fmtMoney(chf, state.currency, rates); }
@@ -731,6 +747,29 @@ function pushActivity(entry) {
   }
   state.activity.push(Object.assign({ id: genId('act'), ts: Date.now() }, entry));
   if (state.activity.length > ACTIVITY_MAX) state.activity.splice(0, state.activity.length - ACTIVITY_MAX);
+}
+
+// move the "balance right after" of later entries of one account by d
+function shiftBalances(acctId, ts, d, exceptId) {
+  state.activity.forEach(x => { if (x.accountId === acctId && x.id !== exceptId && x.ts > ts && x.balanceAfterCHF != null) x.balanceAfterCHF += d; });
+}
+// a money in / out that is the bank side of a Caixinha deposit / redemption:
+// the Caixinha, its move and its own activity entry
+function flowLink(e) {
+  let entry = null, acct = null, move = null;
+  if (e.moveId) {
+    entry = state.activity.find(x => x !== e && x.moveId === e.moveId) || null;
+    state.accounts.forEach(a => { if (a.type === 'fixed') { const m = (a.moves || []).find(m => m.id === e.moveId); if (m) { acct = a; move = m; } } });
+  } else if (/^[→←] /.test(e.name || '')) {
+    entry = state.activity.find(x => x !== e && x.ts === e.ts && x.accountType === 'fixed' && (x.kind === 'save' || x.kind === 'redeem')) || null;
+    acct = entry ? state.accounts.find(a => a.id === entry.accountId && a.type === 'fixed') : null;
+    if (acct) {
+      const day = isoDay(new Date(e.ts)), want = entry.kind === 'save' ? entry.enteredAmount : -entry.enteredAmount;
+      move = (acct.moves || []).find(m => m.t === day && Math.abs(m.brl - want) < 0.005) || null;
+      if (move) { e.moveId = entry.moveId = move.id; }
+    }
+  }
+  return acct && move ? { acct, move, entry } : null;
 }
 
 /* ============================================================
@@ -952,6 +991,53 @@ const actions = {
     state.activity.sort((a, b) => a.ts - b.ts);
     maybeSnapshotNw(); save(); render(); return true;
   },
+  // Change a logged money in / out (amount, currency, bank, note, date, direction).
+  // The bank balance follows, and so does the balance shown under later entries.
+  // A transfer to / from a Caixinha also updates that Caixinha.
+  editFlow(id, input) {
+    const e = state.activity.find(x => x.id === id); if (!e || (e.kind !== 'in' && e.kind !== 'out')) return false;
+    const newAcct = state.accounts.find(a => a.id === input.accountId);
+    if (!newAcct || !isFinite(input.amount) || input.amount <= 0) return false;
+    const link = flowLink(e);
+    const oldAcct = state.accounts.find(a => a.id === e.accountId);
+    if (oldAcct) { oldAcct.amountCHF = Math.max(0, oldAcct.amountCHF - e.deltaCHF); shiftBalances(oldAcct.id, e.ts, -e.deltaCHF, e.id); }
+    const dir = link ? e.kind : (input.dir === 'out' ? 'out' : 'in');
+    const abs = displayToChf(input.amount, input.currency, rates);
+    const delta = dir === 'out' ? -abs : abs;
+    if (input.date && input.date !== isoDay(new Date(e.ts))) e.ts = input.date === todayIso() ? Date.now() : parseIso(input.date).getTime() + 12 * 3600e3;
+    newAcct.amountCHF = Math.max(0, newAcct.amountCHF + delta);
+    shiftBalances(newAcct.id, e.ts, delta, e.id);
+    const fallback = dir === 'out' ? 'Transfer out' : 'Transfer in';
+    Object.assign(e, { accountId: newAcct.id, accountType: newAcct.type, deltaCHF: delta, kind: dir, enteredAmount: input.amount, enteredCurrency: input.currency,
+      name: link ? e.name : (input.note || fallback) });
+    e.balanceAfterCHF = newAcct.amountCHF - state.activity.reduce((t, x) => t + (x.accountId === newAcct.id && x.id !== e.id && x.ts > e.ts && x.kind !== 'delete' ? (x.deltaCHF || 0) : 0), 0);
+    if (link) {
+      const brl = abs * (rates.BRL || 1), day = isoDay(new Date(e.ts));
+      if (link.move.brl > 0) link.move.brl = brl; else link.move.net = brl;
+      link.move.t = day; link.move.bankId = newAcct.id;
+      if (link.entry) {
+        const before = link.acct.amountCHF; refreshFixed();
+        if (!ratesReal && link.move.brl > 0) link.acct.amountCHF = Math.max(0, before - link.entry.deltaCHF + brl / (rates.BRL || 1));
+        link.entry.ts = e.ts; link.entry.deltaCHF = link.move.brl / (rates.BRL || 1); link.entry.enteredAmount = Math.abs(link.move.brl);
+        link.entry.balanceAfterCHF = null; link.entry.balanceAfterCHF = link.acct.amountCHF;
+      } else refreshFixed();
+    }
+    state.activity.sort((a, b) => a.ts - b.ts);
+    maybeSnapshotNw(); save(); render(); return true;
+  },
+  deleteFlow(id) {
+    const e = state.activity.find(x => x.id === id); if (!e || (e.kind !== 'in' && e.kind !== 'out')) return;
+    const link = flowLink(e);
+    const acct = state.accounts.find(a => a.id === e.accountId);
+    if (acct) { acct.amountCHF = Math.max(0, acct.amountCHF - e.deltaCHF); shiftBalances(acct.id, e.ts, -e.deltaCHF, e.id); }
+    state.activity = state.activity.filter(x => x !== e && x !== (link && link.entry));
+    if (link) {
+      link.acct.moves = link.acct.moves.filter(m => m !== link.move);
+      if (!ratesReal && link.entry) link.acct.amountCHF = Math.max(0, link.acct.amountCHF - link.entry.deltaCHF);
+      refreshFixed();
+    }
+    maybeSnapshotNw(); save(); render();
+  },
   addFixed(input) {
     const name = input.name.trim() || 'Caixinha';
     const pct = isFinite(input.pct) && input.pct > 0 ? input.pct : 115;
@@ -971,17 +1057,18 @@ const actions = {
       if (want <= 0) return; m.brl = -want; net = fixedWithdrawNet(acct, want).net;
     }
     acct.moves = acct.moves || [];
-    acct.moves.push({ id: genId('mv'), t, brl: m.brl, bankId: m.bankId || null, net });
+    const mvId = genId('mv');
+    acct.moves.push({ id: mvId, t, brl: m.brl, bankId: m.bankId || null, net });
     const brlRate = rates.BRL || 1;
     refreshFixed();
     if (!ratesReal) acct.amountCHF = Math.max(0, (acct.amountCHF || 0) + m.brl / brlRate);
     const ts = t !== todayIso() ? parseIso(t).getTime() + 12 * 3600e3 : Date.now();
-    pushActivity({ accountType: 'fixed', accountId: acct.id, name: acct.name, deltaCHF: m.brl / brlRate, kind: m.brl > 0 ? 'save' : 'redeem', enteredAmount: Math.abs(m.brl), enteredCurrency: 'BRL', ts });
+    pushActivity({ accountType: 'fixed', accountId: acct.id, name: acct.name, deltaCHF: m.brl / brlRate, kind: m.brl > 0 ? 'save' : 'redeem', enteredAmount: Math.abs(m.brl), enteredCurrency: 'BRL', ts, moveId: mvId });
     const bank = m.bankId ? state.accounts.find(a => a.id === m.bankId) : null;
     if (bank) {
       const bankDelta = m.brl > 0 ? -m.brl / brlRate : net / brlRate;
       bank.amountCHF = Math.max(0, bank.amountCHF + bankDelta);
-      pushActivity({ accountType: bank.type, accountId: bank.id, name: (m.brl > 0 ? '→ ' : '← ') + acct.name, deltaCHF: bankDelta, kind: m.brl > 0 ? 'out' : 'in', enteredAmount: m.brl > 0 ? m.brl : net, enteredCurrency: 'BRL', ts });
+      pushActivity({ accountType: bank.type, accountId: bank.id, name: (m.brl > 0 ? '→ ' : '← ') + acct.name, deltaCHF: bankDelta, kind: m.brl > 0 ? 'out' : 'in', enteredAmount: m.brl > 0 ? m.brl : net, enteredCurrency: 'BRL', ts, moveId: mvId });
     }
     state.activity.sort((a, b) => a.ts - b.ts);
     maybeSnapshotNw(); save(); render();
@@ -1280,9 +1367,28 @@ function activityAmtHtml(e) {
     ? '<span class="activityBal" title="Balance of ' + esc(acct ? acct.name : 'the account') + ' right after this">' + esc((acct && e.kind !== 'add' && acct.name !== e.name ? acct.name + ' · ' : '') + fmt(e.balanceAfterCHF)) + '</span>' : '';
   return '<span class="activityAmtCol"><span class="activityAmt ' + cls + '">' + sign + esc(main) + '</span>' + bal + '</span>';
 }
-function activityRowHtml(e) {
+function flowEditHtml(e) {
+  const d = ui.drafts.flowEdit; const link = flowLink(e);
+  const banks = state.accounts.filter(a => a.type === 'bank');
+  return '<div class="flowEdit"><div class="flowEditHead">Edit · ' + esc(e.name || '') + '</div><div class="addGrid flowEditGrid">'
+    + '<input class="quickAddInput" type="number" inputmode="decimal" step="0.01" min="0" placeholder="Amount" value="' + esc(d.amt) + '" data-draft="flowEdit.amt" data-enter="saveFlow" />'
+    + '<select class="quickAddInput" data-draft="flowEdit.ccy" title="Currency of the transfer">' + CURRENCIES.map(c => '<option value="' + c + '"' + (c === d.ccy ? ' selected' : '') + '>' + ccyLabel(c) + '</option>').join('') + '</select>'
+    + '<select class="quickAddInput" data-draft="flowEdit.bank">' + banks.map(a => '<option value="' + a.id + '"' + (a.id === d.bank ? ' selected' : '') + '>' + esc(a.name) + '</option>').join('') + '</select>'
+    + (link ? '<input class="quickAddInput" type="text" value="' + esc(e.name) + '" disabled title="Transfer to / from a Caixinha" />'
+      : '<input class="quickAddInput" type="text" placeholder="' + (d.dir === 'out' ? 'What for (e.g. Rent)' : 'From (e.g. Salary, Pix)') + '" value="' + esc(d.note) + '" data-draft="flowEdit.note" data-enter="saveFlow" />')
+    + '<input class="quickAddInput" type="date" title="Date" value="' + esc(d.date) + '" max="' + todayIso() + '" data-draft="flowEdit.date" />'
+    + '</div><div class="flowEditBtns">'
+    + (link ? '' : '<div class="modeSeg"><button type="button" class="modeBtn ' + (d.dir !== 'out' ? 'modeBtnActive' : '') + '" data-act="flowEditDir" data-dir="in">Money in</button><button type="button" class="modeBtn ' + (d.dir === 'out' ? 'modeBtnActive' : '') + '" data-act="flowEditDir" data-dir="out">Money out</button></div>')
+    + '<button type="button" class="quickAddBtn" data-act="saveFlow">Save changes</button>'
+    + '<button type="button" class="linkAction" data-act="cancelFlow">Cancel</button>'
+    + '<button type="button" class="linkAction danger" data-act="delFlow" data-id="' + e.id + '">Delete</button></div></div>';
+}
+function activityRowHtml(e, ctx) {
   const kind = KIND_LABELS[e.kind] || 'add';
-  return '<div class="activityRow"><span class="activityBar" style="background:' + (TYPE_COLORS[e.accountType] || TYPE_COLORS.other) + '"></span><div class="activityInfo"><div class="activityName">' + esc(e.name || '(unnamed)') + '</div><div class="activityMeta">' + (TYPE_LABELS[e.accountType] || 'Other') + ' · ' + kind + '</div></div>' + activityAmtHtml(e) + '<span class="activityDate">' + formatActivityDate(e.ts) + '</span></div>';
+  const editable = (e.kind === 'in' || e.kind === 'out') && e.id;
+  if (editable && ui.flowEdit && ui.flowEdit.id === e.id && ui.flowEdit.ctx === ctx) return flowEditHtml(e);
+  const acts = editable ? '<span class="activityActs"><button type="button" class="iconBtn" data-act="editFlow" data-id="' + e.id + '" data-ctx="' + ctx + '" title="Edit">✎</button></span>' : '';
+  return '<div class="activityRow' + (editable ? ' activityRowEd' : '') + '"><span class="activityBar" style="background:' + (TYPE_COLORS[e.accountType] || TYPE_COLORS.other) + '"></span><div class="activityInfo"><div class="activityName">' + esc(e.name || '(unnamed)') + '</div><div class="activityMeta">' + (TYPE_LABELS[e.accountType] || 'Other') + ' · ' + kind + '</div></div>' + activityAmtHtml(e) + '<span class="activityDate">' + formatActivityDate(e.ts) + '</span>' + acts + '</div>';
 }
 
 /* ---- Money in / out panel ---- */
@@ -1300,7 +1406,7 @@ function flowPanelHtml() {
       + '<input class="quickAddInput" type="text" placeholder="' + (isOut ? 'What for (e.g. Rent)' : 'From (e.g. Salary, Pix)') + '" value="' + esc(d.note) + '" data-draft="flow.note" data-enter="addFlow" />'
       + '<input class="quickAddInput" type="date" title="Date" value="' + esc(d.date || todayIso()) + '" max="' + todayIso() + '" data-draft="flow.date" />'
       + '<button type="button" class="quickAddBtn" data-act="addFlow">' + (isOut ? '− Log' : '+ Log') + '</button></div>';
-  const list = recent.length ? '<div class="flowList">' + recent.map(activityRowHtml).join('') + '</div>' : '';
+  const list = recent.length ? '<div class="flowList">' + recent.map(e => activityRowHtml(e, 'flow')).join('') + '</div>' : '';
   return '<div class="addCard flowCard"><div class="addCardHead"><div class="addEyebrow">Money in / out</div>'
     + '<div class="modeSeg"><button type="button" class="modeBtn ' + (!isOut ? 'modeBtnActive' : '') + '" data-act="flowDir" data-dir="in">Money in</button><button type="button" class="modeBtn ' + (isOut ? 'modeBtnActive' : '') + '" data-act="flowDir" data-dir="out">Money out</button></div></div>'
     + body + list + '</div>';
@@ -1375,7 +1481,7 @@ function activityHtml() {
   ACTIVITY_BUCKETS.forEach(b => {
     const entries = buckets[b.key]; if (!entries.length) return;
     rows += '<div class="activityBucket"><div class="activityBucketLabel">' + b.label + '</div>'
-      + entries.map(activityRowHtml).join('') + '</div>';
+      + entries.map(e => activityRowHtml(e, 'log')).join('') + '</div>';
   });
   return '<div class="activity"><div class="activityHead"><span class="chartLabel">Recent activity</span><span class="chartDelta">' + state.activity.length + ' event' + (state.activity.length === 1 ? '' : 's') + '</span></div><div class="activityList">' + rows + '</div></div>';
 }
@@ -1927,7 +2033,7 @@ document.addEventListener('keydown', e => {
   }
   if (e.key === 'Enter' && t.dataset && t.dataset.enter) {
     e.preventDefault();
-    const container = t.closest('.fixedItem, .addCard, .accountCard');
+    const container = t.closest('.flowEdit, .fixedItem, .addCard, .accountCard');
     const submit = container && container.querySelector('[data-act="' + t.dataset.enter + '"]');
     if (submit) submit.click();
   }
@@ -2030,6 +2136,31 @@ document.addEventListener('click', e => {
     case 'delOrder': actions.deleteOrder(id); break;
 
     case 'flowDir': ui.drafts.flow.dir = btn.dataset.dir; render(); break;
+    case 'editFlow': {
+      const e = state.activity.find(x => x.id === id); if (!e) break;
+      // start from the amount in the selected currency
+      const amt = chfToDisplay(Math.abs(e.deltaCHF), state.currency, rates);
+      ui.flowEdit = { id, ctx: btn.dataset.ctx };
+      ui.drafts.flowEdit = { dir: e.kind, amt: String(Math.round(amt * 100) / 100), ccy: state.currency, bank: e.accountId || '', note: /^Transfer (in|out)$/.test(e.name || '') ? '' : (e.name || ''), date: isoDay(new Date(e.ts)) };
+      render(); break;
+    }
+    case 'flowEditDir': ui.drafts.flowEdit.dir = btn.dataset.dir; render(); break;
+    case 'cancelFlow': ui.flowEdit = null; render(); break;
+    case 'saveFlow': {
+      if (!ui.flowEdit) break;
+      const d = ui.drafts.flowEdit; const a = parseFloat(d.amt);
+      if (isNaN(a) || a <= 0) break;
+      if (!d.bank) { alert('Pick the bank account the money ' + (d.dir === 'out' ? 'left.' : 'went into.')); break; }
+      if (!ratesReal && d.ccy !== 'CHF') { alert('Exchange rates are still loading. Try again in a second.'); break; }
+      const fid = ui.flowEdit.id; ui.flowEdit = null;
+      if (!actions.editFlow(fid, { dir: d.dir, amount: a, currency: d.ccy, accountId: d.bank, note: d.note.trim(), date: d.date || todayIso() })) render();
+      break;
+    }
+    case 'delFlow': {
+      const e = state.activity.find(x => x.id === id); if (!e) break;
+      if (!confirm('Delete "' + (e.name || 'this entry') + '"? The bank balance goes back to what it was without it.')) break;
+      ui.flowEdit = null; actions.deleteFlow(id); break;
+    }
     case 'addFlow': {
       const d = ui.drafts.flow; const a = parseFloat(d.amt); const ccy = d.ccy || state.currency;
       if (isNaN(a) || a <= 0) break;

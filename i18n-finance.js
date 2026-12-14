@@ -139,6 +139,7 @@
       'What for (e.g. Rent)': 'Pra quê (ex.: Aluguel)', 'From (e.g. Salary, Pix)': 'De onde (ex.: Salário, Pix)',
       '+ Log': '+ Registrar', '− Log': '− Registrar', 'Transfer in': 'Transferência recebida', 'Transfer out': 'Transferência enviada',
       'Currency of the transfer': 'Moeda da transferência', 'Date': 'Data',
+      'Save changes': 'Salvar alterações', 'Cancel': 'Cancelar', 'Transfer to / from a Caixinha': 'Transferência para / de uma Caixinha',
       'Add a bank account below first, then log money coming in or going out of it.': 'Adicione uma conta bancária abaixo primeiro e depois registre o que entra e sai dela.',
       'Exchange rates are still loading. Try again in a second.': 'As cotações ainda estão carregando. Tente de novo em um segundo.',
       'Pick the bank account the money went into.': 'Escolha em qual conta o dinheiro caiu.',
@@ -154,6 +155,8 @@
       '+ Save': '+ Guardar', '− Redeem': '− Resgatar', 'Save': 'Guardar', 'Redeem': 'Resgatar'
     },
     patterns: [
+      [/^Edit · (.*)$/, (m) => 'Editar · ' + m[1]],
+      [/^Delete "(.*)"\? The bank balance goes back to what it was without it\.$/, (m) => 'Excluir "' + m[1] + '"? O saldo do banco volta ao que era sem ele.'],
       // net worth
       [/^(Bank|Fixed income|Stocks|Crypto|Other): /, (m) => m.input.replace(/\b(Bank|Fixed income|Stocks|Crypto|Other): /g, (x, c) => TYPE[c] + ': ')],
       [/^(\d+(?:\.\d+)?)% CDI$/, (m) => m[1] + '% do CDI'],
