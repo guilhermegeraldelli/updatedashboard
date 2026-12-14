@@ -2,8 +2,8 @@
 (function () {
   const MONTH = { January: 'Janeiro', February: 'Fevereiro', March: 'Março', April: 'Abril', May: 'Maio', June: 'Junho', July: 'Julho', August: 'Agosto', September: 'Setembro', October: 'Outubro', November: 'Novembro', December: 'Dezembro' };
   const MON3 = { Jan: 'jan', Feb: 'fev', Mar: 'mar', Apr: 'abr', May: 'mai', Jun: 'jun', Jul: 'jul', Aug: 'ago', Sep: 'set', Oct: 'out', Nov: 'nov', Dec: 'dez' };
-  const TYPE = { Bank: 'Banco', Stocks: 'Ações', Crypto: 'Cripto', Debt: 'Dívida', Other: 'Outros' };
-  const KIND = { add: 'adicionado', edit: 'editado', delete: 'excluído' };
+  const TYPE = { 'Fixed income': 'Renda fixa', Bank: 'Banco', Stocks: 'Ações', Crypto: 'Cripto', Debt: 'Dívida', Other: 'Outros' };
+  const KIND = { add: 'adicionado', edit: 'editado', delete: 'excluído', 'money in': 'entrada', 'money out': 'saída', saved: 'guardado', redeemed: 'resgatado' };
   const CAT = { Groceries: 'Mercado', Dining: 'Restaurantes', Shopping: 'Compras', Transport: 'Transporte', Subscriptions: 'Assinaturas', Health: 'Saúde', Tech: 'Tecnologia', Other: 'Outros' };
   const DOC = { statement: 'seu extrato', subscriptions: 'suas assinaturas', receipt: 'seu recibo' };
   const rel = (w, n) => w === 'today' ? 'hoje' : w === 'tomorrow' ? 'amanhã' : w === 'past' ? 'atrasada' : 'em ' + n + 'd';
@@ -132,11 +132,36 @@
       'Note: a browser-exposed key can be read by anyone with access to this device. Use a key with limits you’re comfortable with, and remove it (clear the field + Save) when you’re done recording.':
         'Atenção: uma chave guardada no navegador pode ser lida por qualquer pessoa com acesso a este aparelho. Use uma chave com limites que você aceite e apague-a (limpe o campo + Salvar) quando terminar.',
       'AI import needs an Anthropic API key.': 'A importação com IA precisa de uma chave de API da Anthropic.',
-      'Live stock prices need a Finnhub key (optional).': 'Os preços de ações ao vivo precisam de uma chave Finnhub (opcional).'
+      'Live stock prices need a Finnhub key (optional).': 'Os preços de ações ao vivo precisam de uma chave Finnhub (opcional).',
+      // money in / out
+      'Money in / out': 'Entradas e saídas', 'Money in': 'Entrou', 'Money out': 'Saiu',
+      'Amount': 'Valor', 'From which bank…': 'De qual banco…', 'Into which bank…': 'Para qual banco…',
+      'What for (e.g. Rent)': 'Pra quê (ex.: Aluguel)', 'From (e.g. Salary, Pix)': 'De onde (ex.: Salário, Pix)',
+      '+ Log': '+ Registrar', '− Log': '− Registrar', 'Transfer in': 'Transferência recebida', 'Transfer out': 'Transferência enviada',
+      'Currency of the transfer': 'Moeda da transferência', 'Date': 'Data',
+      'Add a bank account below first, then log money coming in or going out of it.': 'Adicione uma conta bancária abaixo primeiro e depois registre o que entra e sai dela.',
+      'Exchange rates are still loading. Try again in a second.': 'As cotações ainda estão carregando. Tente de novo em um segundo.',
+      'Pick the bank account the money went into.': 'Escolha em qual conta o dinheiro caiu.',
+      'Pick the bank account the money left.': 'Escolha de qual conta o dinheiro saiu.',
+      // renda fixa
+      'Fixed income · CDB / Caixinhas': 'Renda fixa · CDB / Caixinhas', 'Fixed income': 'Renda fixa',
+      'Name (e.g. Caixinha Nubank)': 'Nome (ex.: Caixinha Nubank)', '% of CDI': '% do CDI',
+      '% of the CDI it pays (Nubank caixinhas: 115)': '% do CDI que rende (caixinhas do Nubank: 115)',
+      'Amount (R$)': 'Valor (R$)', 'Take from bank (optional)…': 'Tirar de qual banco (opcional)…', 'Send to bank (optional)…': 'Mandar pra qual banco (opcional)…',
+      'Date of the deposit': 'Data da aplicação', '+ add CDB / caixinha': '+ adicionar CDB / caixinha',
+      'Invested': 'Aplicado', 'Earned': 'Rendeu', 'Per day now': 'Por dia agora', 'Net if redeemed': 'Líquido no resgate',
+      'After income tax (22.5% → 15% by time held) and IOF (first 30 days)': 'Depois do IR (22,5% → 15% conforme o prazo) e do IOF (primeiros 30 dias)',
+      '+ Save': '+ Guardar', '− Redeem': '− Resgatar', 'Save': 'Guardar', 'Redeem': 'Resgatar'
     },
     patterns: [
       // net worth
-      [/^(Bank|Stocks|Crypto|Other): /, (m) => m.input.replace(/\b(Bank|Stocks|Crypto|Other): /g, (x, c) => TYPE[c] + ': ')],
+      [/^(Bank|Fixed income|Stocks|Crypto|Other): /, (m) => m.input.replace(/\b(Bank|Fixed income|Stocks|Crypto|Other): /g, (x, c) => TYPE[c] + ': ')],
+      [/^(\d+(?:\.\d+)?)% CDI$/, (m) => m[1] + '% do CDI'],
+      [/^CDI today (\S+)% a\.a\. · Banco Central(.*)$/, (m) => 'CDI hoje ' + m[1].replace('.', ',') + '% a.a. · Banco Central' + m[2].replace('estimate', 'estimativa')],
+      [/^Amount \(max (.+)\)$/, (m) => 'Valor (máx. ' + m[1] + ')'],
+      [/^You receive (.+) after (.+) in taxes \(IR\/IOF\)\.$/, (m) => 'Você recebe ' + m[1] + ' depois de ' + m[2] + ' de impostos (IR/IOF).'],
+      [/^Balance of (.+) right after this$/, (m) => 'Saldo de ' + m[1] + ' logo depois disso'],
+      [/^Delete "(.+)"\? Its history goes too\.$/, (m) => 'Excluir "' + m[1] + '"? O histórico vai junto.'],
       [/^Assets (.+)$/, (m) => 'Ativos ' + m[1]],
       [/^Debt −(.+)$/, (m) => 'Dívida −' + m[1]],
       [/^(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{4})$/, (m) => MON3[m[1]] + ' ' + m[2]],
@@ -144,7 +169,7 @@
       [/^(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec) (\d{1,2})$/, (m) => m[2] + ' ' + MON3[m[1].charAt(0).toUpperCase() + m[1].slice(1)]],
       [/^(\d+)% of your (.+) goal — click to edit$/, (m) => m[1] + '% da sua meta de ' + m[2] + ' — toque para editar'],
       [/^(\d+(?:\.\d+)?) sh$/, (m) => m[1] + ' cotas'],
-      [/^(Bank|Stocks|Crypto|Debt|Other) · (add|edit|delete)$/, (m) => TYPE[m[1]] + ' · ' + KIND[m[2]]],
+      [/^(Bank|Fixed income|Stocks|Crypto|Debt|Other) · (add|edit|delete|money in|money out|saved|redeemed)$/, (m) => TYPE[m[1]] + ' · ' + KIND[m[2]]],
       // subs
       [/^(\d+) subs?$/, (m) => m[1] + (m[1] === '1' ? ' assinatura' : ' assinaturas')],
       [/^· (.+) \/ yr$/, (m) => '· ' + m[1] + ' / ano'],
