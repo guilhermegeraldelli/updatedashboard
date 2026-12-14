@@ -476,6 +476,7 @@ body {
 @media (max-width: 720px) { .addGrid, .addGridBought { grid-template-columns: 1fr 1fr; } }
 .quickAddInputAlert { border-color: var(--warn-line) !important; box-shadow: 0 0 0 3px var(--warn-soft); }
 .addPreview { font-size: 11px; color: var(--muted); margin-top: var(--space-3); font-style: italic; }
+.addPreview:empty { display: none; }
 .addPreview.warn { color: var(--warn); } .addPreview.bad { color: var(--neg); }
 .subsCheck { display:inline-flex; align-items:center; gap: 8px; margin-top: var(--space-3); font-size: 11px; color: var(--muted-strong); cursor: pointer; }
 
@@ -1659,6 +1660,15 @@ function flowPanelHtml() {
 }
 
 /* ---- Renda fixa card ---- */
+// a deposit into a Caixinha comes out of the chosen bank: what it takes and leaves
+function bankBrl(bankId) { const b = state.accounts.find(a => a.id === bankId); return b ? (b.amountCHF || 0) * (rates.BRL || 1) : null; }
+function bankTakeText(bankId, brl) {
+  const b = state.accounts.find(a => a.id === bankId); if (!b || !(brl > 0)) return '';
+  const have = bankBrl(bankId);
+  if (brl > have + 0.005) return '⚠ ' + b.name + ' only has ' + fmtSel(have) + '. Lower the amount or update ' + b.name + '’s balance first.';
+  return 'Takes ' + fmtSel(brl) + ' out of ' + b.name + ' · leaves ' + fmtSel(have - brl) + '. Your total stays the same.';
+}
+function bankShort(bankId, brl) { const have = bankBrl(bankId); return have != null && brl > have + 0.005; }
 function bankOptions(selected, label) { return '<option value="">' + label + '</option>' + state.accounts.filter(a => a.type === 'bank').map(a => '<option value="' + a.id + '"' + (a.id === selected ? ' selected' : '') + '>' + esc(a.name) + '</option>').join(''); }
 function fixedItemHtml(acct) {
   const c = fixedCalc(acct);
@@ -1672,11 +1682,11 @@ function fixedItemHtml(acct) {
     const prev = isOut && amt > 0 ? (() => { const w = Math.min(amt, c.gross); const r = fixedWithdrawNet(acct, w); return 'You receive ' + fmtSel(r.net) + ' after ' + fmtSel(r.tax) + ' in taxes (IR/IOF).'; })() : '';
     form = '<div class="fixedForm"><div class="addGrid fixedMoveGrid">'
       + '<input class="quickAddInput" type="number" inputmode="decimal" step="0.01" min="0" placeholder="' + (isOut ? 'Amount (max ' + fmtBrl(c.gross) + ')' : 'Amount (R$)') + '" value="' + esc(d.brl) + '" data-draft="fixedMove.brl" data-fixedprev="' + acct.id + '" data-enter="fixedMoveGo" />'
-      + '<select class="quickAddInput" data-draft="fixedMove.bank">' + bankOptions(d.bank, isOut ? 'To bank (optional)' : 'From bank (optional)') + '</select>'
+      + '<select class="quickAddInput" data-draft="fixedMove.bank" data-fixedprev="' + acct.id + '">' + bankOptions(d.bank, isOut ? 'To bank (optional)' : 'From bank (optional)') + '</select>'
       + '<input class="quickAddInput" type="date" value="' + esc(d.date || todayIso()) + '" max="' + todayIso() + '" data-draft="fixedMove.date" />'
       + '<button type="button" class="quickAddBtn" data-act="fixedMoveGo" data-id="' + acct.id + '">' + (isOut ? 'Redeem' : 'Save') + '</button>'
       + '<button type="button" class="iconBtn" data-act="fixedClose">×</button></div>'
-      + (isOut ? '<div class="addPreview" id="fixedPrev-' + acct.id + '">' + esc(prev) + '</div>' : '') + '</div>';
+      + (isOut ? '<div class="addPreview" id="fixedPrev-' + acct.id + '">' + esc(prev) + '</div>' : '<div class="addPreview" id="bankPrev-' + acct.id + '">' + esc(bankTakeText(d.bank, amt)) + '</div>') + '</div>';
   }
   const editingName = ui.edit && ui.edit.id === acct.id && ui.edit.field === 'name';
   const nameCell = editingName ? '<input class="inlineEditInput" id="edit-name-' + acct.id + '" value="' + esc(acct.name) + '" data-edit="name" data-id="' + acct.id + '" />' : '<span class="accountRowName" data-act="editName" data-id="' + acct.id + '" title="Tap to rename">' + esc(acct.name) + '</span>';
@@ -1705,6 +1715,7 @@ function fixedCardHtml(netWorth) {
       + '<select class="quickAddInput" data-draft="fixedAdd.bank">' + bankOptions(d.bank, 'From bank (optional)') + '</select>'
       + '<input class="quickAddInput" type="date" title="Date of the deposit" value="' + esc(d.date || todayIso()) + '" max="' + todayIso() + '" data-draft="fixedAdd.date" />'
       + '<button type="button" class="quickAddBtn" data-act="addFixed">+</button></div>'
+      + '<div class="addPreview" id="bankPrev-add">' + esc(bankTakeText(d.bank, parseFloat(d.brl))) + '</div>'
     : '<button type="button" class="addToggle" data-act="showAdd" data-show="fixedAdd">+ add CDB / caixinha</button>';
   const last = cdiLast();
   const src = 'CDI today ' + cdiAnnual().toFixed(2) + '% a.a. · Banco Central' + (last ? ' · ' + isoToBr(last.t).slice(0, 5) : ' · estimate');
@@ -2253,7 +2264,9 @@ document.addEventListener('input', e => {
       if (t.type === 'checkbox') obj[key] = t.checked;
       else obj[key] = t.dataset.upper ? t.value.toUpperCase() : t.value;
     }
-    if (t.dataset.fixedprev) {
+    if (/^fixedAdd\.(brl|bank)$/.test(t.dataset.draft)) { const el = document.getElementById('bankPrev-add'); if (el) el.textContent = bankTakeText(ui.drafts.fixedAdd.bank, parseFloat(ui.drafts.fixedAdd.brl)); }
+    if (t.dataset.fixedprev && ui.fixedOpen && ui.fixedOpen.mode === 'in') { const el = document.getElementById('bankPrev-' + t.dataset.fixedprev); if (el) el.textContent = bankTakeText(ui.drafts.fixedMove.bank, parseFloat(ui.drafts.fixedMove.brl)); }
+    if (t.dataset.fixedprev && t.dataset.draft === 'fixedMove.brl') {
       const el = document.getElementById('fixedPrev-' + t.dataset.fixedprev); const acct = state.accounts.find(a => a.id === t.dataset.fixedprev);
       const amt = parseFloat(t.value);
       if (el && acct) { if (amt > 0) { const w = Math.min(amt, fixedCalc(acct).gross); const r = fixedWithdrawNet(acct, w); el.textContent = 'You receive ' + fmtSel(r.net) + ' after ' + fmtSel(r.tax) + ' in taxes (IR/IOF).'; } else el.textContent = ''; }
@@ -2435,6 +2448,7 @@ document.addEventListener('click', e => {
       const d = ui.drafts.fixedAdd; const brl = parseFloat(d.brl);
       if (!d.name.trim() && isNaN(brl)) break;
       if (!ratesReal) { alert('Exchange rates are still loading. Try again in a second.'); break; }
+      if (d.bank && brl > 0 && bankShort(d.bank, brl)) { alert(bankTakeText(d.bank, brl).replace(/^⚠ /, '')); break; }
       actions.addFixed({ name: d.name, pct: parseFloat(d.pct), brl, bankId: d.bank || null, date: d.date || todayIso() });
       ui.drafts.fixedAdd = { name: '', pct: '115', brl: '', bank: '', date: '' }; ui.show.fixedAdd = false; render(); break;
     }
@@ -2443,6 +2457,7 @@ document.addEventListener('click', e => {
     case 'fixedMoveGo': {
       const d = ui.drafts.fixedMove; const brl = parseFloat(d.brl); if (isNaN(brl) || brl <= 0 || !ui.fixedOpen) break;
       if (!ratesReal) { alert('Exchange rates are still loading. Try again in a second.'); break; }
+      if (ui.fixedOpen.mode !== 'out' && d.bank && bankShort(d.bank, brl)) { alert(bankTakeText(d.bank, brl).replace(/^⚠ /, '')); break; }
       actions.fixedMove(id, { brl: ui.fixedOpen.mode === 'out' ? -brl : brl, bankId: d.bank || null, date: d.date || todayIso() });
       ui.fixedOpen = null; render(); break;
     }

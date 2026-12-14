@@ -156,6 +156,8 @@
       '+ Save': '+ Guardar', '− Redeem': '− Resgatar', 'Save': 'Guardar', 'Redeem': 'Resgatar'
     },
     patterns: [
+      [/^Takes (.+) out of (.+) · leaves (.+)\. Your total stays the same\.$/, (m) => 'Sai ' + m[1] + ' de ' + m[2] + ' · sobra ' + m[3] + '. Seu total continua o mesmo.'],
+      [/^(⚠ )?(.+) only has (.+)\. Lower the amount or update (.+)’s balance first\.$/, (m) => (m[1] || '') + m[2] + ' só tem ' + m[3] + '. Diminua o valor ou atualize o saldo de ' + m[4] + ' antes.'],
       [/^Remove "(.*)" from the activity list\? Balances stay as they are\.$/, (m) => 'Tirar "' + m[1] + '" do histórico? Os saldos continuam como estão.'],
       [/^Edit · (.*)$/, (m) => 'Editar · ' + m[1]],
       [/^Delete "(.*)"\? The bank balance goes back to what it was without it\.$/, (m) => 'Excluir "' + m[1] + '"? O saldo do banco volta ao que era sem ele.'],
