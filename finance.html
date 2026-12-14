@@ -1355,7 +1355,7 @@ function fixedCardHtml(netWorth) {
     : '<button type="button" class="addToggle" data-act="showAdd" data-show="fixedAdd">+ add CDB / caixinha</button>';
   const last = cdiLast();
   const src = 'CDI today ' + cdiAnnual().toFixed(2) + '% a.a. · Banco Central' + (last ? ' · ' + isoToBr(last.t).slice(0, 5) : ' · estimate');
-  return '<div class="accountCard fixedCard"><div class="accountHead"><span class="accountLabel">Fixed income · CDB / Caixinhas</span>'
+  return '<div class="accountCard fixedCard"><div class="accountHead"><span class="accountLabel">Fixed income</span>'
     + '<span class="accountTotal">' + esc(fmt(total)) + (pct != null ? '<span class="accountTotalPct">· ' + pct.toFixed(1) + '%</span>' : '') + '</span></div>'
     + '<div class="fixedList">' + items.map(fixedItemHtml).join('') + '</div>' + add
     + '<div class="fixedSrc">' + esc(src) + '</div></div>';

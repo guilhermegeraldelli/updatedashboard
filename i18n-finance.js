@@ -144,7 +144,7 @@
       'Pick the bank account the money went into.': 'Escolha em qual conta o dinheiro caiu.',
       'Pick the bank account the money left.': 'Escolha de qual conta o dinheiro saiu.',
       // renda fixa
-      'Fixed income · CDB / Caixinhas': 'Renda fixa · CDB / Caixinhas', 'Fixed income': 'Renda fixa',
+      'Fixed income': 'Renda fixa',
       'Name (e.g. Caixinha)': 'Nome (ex.: Caixinha)', '% CDI': '% CDI',
       '% of the CDI it pays (Nubank caixinhas: 115)': '% do CDI que rende (caixinhas do Nubank: 115)',
       'Amount (R$)': 'Valor (R$)', 'From bank (optional)': 'De qual banco (opcional)', 'To bank (optional)': 'Pra qual banco (opcional)',
