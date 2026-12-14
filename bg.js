@@ -1,6 +1,6 @@
 /* Shared animated backdrop: a night sky — a soft green glow in the middle of
    the screen, a darker horizon, two layers of mountain ridges along the bottom
-   and a sparse field of faintly twinkling stars.
+   and the drifting mint particle field from the old dashboard (vitality.js).
    - Opened on its own, a page gets the backdrop behind its content.
    - Opened inside group.html (a frame), the page turns see-through and the
      group page draws the one backdrop for the whole screen, so the design
@@ -70,7 +70,7 @@
   function safeInit() { safeTop(); addEventListener('resize', safeTop); addEventListener('orientationchange', function () { setTimeout(safeTop, 300); }); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', safeInit); else safeInit();
 
-  var RGB = '226,240,233';
+  var RGB = '167,243,208';
   function mount() {
     if (document.querySelector('.bg-atmos')) return;
     var atmos = document.createElement('div'); atmos.className = 'bg-atmos'; atmos.setAttribute('aria-hidden', 'true'); atmos.innerHTML = RIDGES;
@@ -89,9 +89,8 @@
       return c;
     }
     function mk() {
-      // stars: tiny, dim, scattered over the sky above the mountains
-      var r = Math.random() * 0.7 + 0.45, o = Math.random() * 0.5 + 0.3;
-      return { x: Math.random() * W, y: Math.random() * H * 0.82, r: r, ph: Math.random() * 6.283, sp: Math.random() * 0.0012 + 0.0004, img: sprite(r, o), half: r + 1, a: 1 };
+      var r = Math.random() * 1.4 + 0.4, o = Math.random() * 0.4 + 0.1;
+      return { x: Math.random() * W, y: Math.random() * H, r: r, s: Math.random() * 0.3 + 0.06, d: Math.random() * 0.3 - 0.15, img: sprite(r, o), half: r + 1 };
     }
     function size() {
       W = innerWidth; H = innerHeight;
@@ -100,7 +99,7 @@
       // Phones fire resize whenever the address bar slides in or out while you
       // scroll: keep the particles (just stretch them to the new height) so they
       // keep drifting instead of being re-scattered every time.
-      var n = W < 600 ? 14 : 26;
+      var n = W < 600 ? 40 : 60;
       if (!parts || parts.length !== n) parts = Array.from({ length: n }, mk);
       else if (oldH && oldH !== H) parts.forEach(function (p) { p.y = p.y * H / oldH; });
       oldH = H;
@@ -110,20 +109,22 @@
       ctx.clearRect(0, 0, cv.width, cv.height);
       for (var i = 0; i < parts.length; i++) {
         var p = parts[i];
-        ctx.globalAlpha = p.a;
         ctx.drawImage(p.img, (p.x - p.half) * dpr, (p.y - p.half) * dpr);
       }
-      ctx.globalAlpha = 1;
     }
-    // the stars stay put and slowly twinkle; ~15 fps is plenty for that
-    var last = 0, STEP = 1000 / 15;
+    // ~30 fps is plenty for a slow drift; movement follows real time, so the
+    // speed is unchanged.
+    var last = 0, STEP = 1000 / 30;
     function frame(t) {
       requestAnimationFrame(frame);
       if (document.hidden || t - last < STEP - 1) return;
+      var k = last ? Math.min((t - last) / 16.667, 4) : 1;
       last = t;
       for (var i = 0; i < parts.length; i++) {
         var p = parts[i];
-        p.a = 0.55 + 0.45 * Math.sin(p.ph + t * p.sp);
+        p.y -= p.s * k; p.x += p.d * k;
+        if (p.y < -2) { p.y = H + 2; p.x = Math.random() * W; }
+        if (p.x < -2) p.x = W; if (p.x > W + 2) p.x = 0;
       }
       draw();
     }
