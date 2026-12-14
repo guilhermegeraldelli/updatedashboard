@@ -819,6 +819,8 @@ function refreshFixed() {
   if (changed) { maybeSnapshotNw(); save(); }
 }
 function fmtBrl(n) { return 'R$ ' + (Number(n) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+// a BRL amount (Renda fixa) shown in the selected currency; stays in R$ until real rates are in
+function fmtSel(brl) { return (state.currency === 'BRL' || !ratesReal || !(rates.BRL > 0)) ? fmtBrl(brl) : fmt((Number(brl) || 0) / rates.BRL); }
 function brToIso(s) { const p = s.split('/'); return p[2] + '-' + p[1] + '-' + p[0]; }
 function isoToBr(s) { const p = s.split('-'); return p[2] + '/' + p[1] + '/' + p[0]; }
 function loadCdi(force) {
@@ -1272,9 +1274,7 @@ const KIND_LABELS = { add: 'add', edit: 'edit', delete: 'delete', in: 'money in'
 // the amount moved, then what that account held right after it
 function activityAmtHtml(e) {
   const sign = e.deltaCHF >= 0 ? '+' : '−'; const cls = e.deltaCHF >= 0 ? 'up' : 'down';
-  const main = e.enteredCurrency && e.enteredCurrency !== state.currency && e.enteredAmount != null
-    ? fmtMoney(e.enteredAmount, e.enteredCurrency, { [e.enteredCurrency]: 1 })
-    : fmt(Math.abs(e.deltaCHF));
+  const main = fmt(Math.abs(e.deltaCHF)); // always in the selected currency, whatever it was entered in
   const acct = e.accountId ? state.accounts.find(a => a.id === e.accountId) : null;
   const bal = e.balanceAfterCHF != null
     ? '<span class="activityBal" title="Balance of ' + esc(acct ? acct.name : 'the account') + ' right after this">' + esc((acct && e.kind !== 'add' && acct.name !== e.name ? acct.name + ' · ' : '') + fmt(e.balanceAfterCHF)) + '</span>' : '';
@@ -1317,7 +1317,7 @@ function fixedItemHtml(acct) {
   if (open) {
     const isOut = open === 'out';
     const amt = parseFloat(d.brl);
-    const prev = isOut && amt > 0 ? (() => { const w = Math.min(amt, c.gross); const r = fixedWithdrawNet(acct, w); return 'You receive ' + fmtBrl(r.net) + ' after ' + fmtBrl(r.tax) + ' in taxes (IR/IOF).'; })() : '';
+    const prev = isOut && amt > 0 ? (() => { const w = Math.min(amt, c.gross); const r = fixedWithdrawNet(acct, w); return 'You receive ' + fmtSel(r.net) + ' after ' + fmtSel(r.tax) + ' in taxes (IR/IOF).'; })() : '';
     form = '<div class="fixedForm"><div class="addGrid fixedMoveGrid">'
       + '<input class="quickAddInput" type="number" inputmode="decimal" step="0.01" min="0" placeholder="' + (isOut ? 'Amount (max ' + fmtBrl(c.gross) + ')' : 'Amount (R$)') + '" value="' + esc(d.brl) + '" data-draft="fixedMove.brl" data-fixedprev="' + acct.id + '" data-enter="fixedMoveGo" />'
       + '<select class="quickAddInput" data-draft="fixedMove.bank">' + bankOptions(d.bank, isOut ? 'To bank (optional)' : 'From bank (optional)') + '</select>'
@@ -1329,12 +1329,12 @@ function fixedItemHtml(acct) {
   const editingName = ui.edit && ui.edit.id === acct.id && ui.edit.field === 'name';
   const nameCell = editingName ? '<input class="inlineEditInput" id="edit-name-' + acct.id + '" value="' + esc(acct.name) + '" data-edit="name" data-id="' + acct.id + '" />' : '<span class="accountRowName" data-act="editName" data-id="' + acct.id + '" title="Tap to rename">' + esc(acct.name) + '</span>';
   return '<div class="fixedItem"><div class="fixedTop"><div class="fixedName">' + nameCell + '<span class="fixedPct">' + (Number(acct.cdiPct) || 100) + '% CDI</span></div>'
-    + '<div class="fixedGross"><span class="fixedGrossNum">' + esc(fmtBrl(c.gross)) + '</span>' + (state.currency !== 'BRL' ? '<span class="fixedGrossAlt">≈ ' + esc(fmt(acct.amountCHF)) + '</span>' : '') + '</div></div>'
+    + '<div class="fixedGross"><span class="fixedGrossNum">' + esc(fmtSel(c.gross)) + '</span>' + (fmtSel(c.gross) !== fmtBrl(c.gross) ? '<span class="fixedGrossAlt">' + esc(fmtBrl(c.gross)) + '</span>' : '') + '</div></div>'
     + '<div class="fixedStats">'
-    + '<div class="fixedStat"><span class="fixedStatLabel">Invested</span><span class="fixedStatVal">' + esc(fmtBrl(c.cost)) + '</span></div>'
-    + '<div class="fixedStat"><span class="fixedStatLabel">Earned</span><span class="fixedStatVal up">+' + esc(fmtBrl(c.earn)) + ' <small>' + earnPct.toFixed(2) + '%</small></span></div>'
-    + '<div class="fixedStat"><span class="fixedStatLabel">Per day now</span><span class="fixedStatVal up">+' + esc(fmtBrl(c.todayYield)) + '</span></div>'
-    + '<div class="fixedStat"><span class="fixedStatLabel">Net if redeemed</span><span class="fixedStatVal" title="After income tax (22.5% → 15% by time held) and IOF (first 30 days)">' + esc(fmtBrl(c.net)) + '</span></div>'
+    + '<div class="fixedStat"><span class="fixedStatLabel">Invested</span><span class="fixedStatVal">' + esc(fmtSel(c.cost)) + '</span></div>'
+    + '<div class="fixedStat"><span class="fixedStatLabel">Earned</span><span class="fixedStatVal up">+' + esc(fmtSel(c.earn)) + ' <small>' + earnPct.toFixed(2) + '%</small></span></div>'
+    + '<div class="fixedStat"><span class="fixedStatLabel">Per day now</span><span class="fixedStatVal up">+' + esc(fmtSel(c.todayYield)) + '</span></div>'
+    + '<div class="fixedStat"><span class="fixedStatLabel">Net if redeemed</span><span class="fixedStatVal" title="After income tax (22.5% → 15% by time held) and IOF (first 30 days)">' + esc(fmtSel(c.net)) + '</span></div>'
     + '</div>'
     + '<div class="fixedActions"><button type="button" class="linkAction" data-act="fixedOpen" data-mode="in" data-id="' + acct.id + '">+ Save</button><button type="button" class="linkAction" data-act="fixedOpen" data-mode="out" data-id="' + acct.id + '">− Redeem</button><button type="button" class="deleteBtn" data-act="delFixed" data-id="' + acct.id + '" title="Delete">×</button></div>'
     + form + '</div>';
@@ -1428,9 +1428,7 @@ function subsViewHtml() {
       if (ui.subEditId === sub.id) return subEditRowHtml(sub);
       const days = daysToNext(sub); const isUrgent = days != null && days <= 5; const monthly = monthlyEquivalent(sub);
       const fromName = sub.fromAccountId ? (state.accounts.find(a => a.id === sub.fromAccountId) || {}).name : null;
-      const billedOriginal = (sub.enteredCurrency && sub.enteredCurrency !== 'CHF' && sub.enteredAmount != null)
-        ? 'billed ' + ccyLabel(sub.enteredCurrency) + ' ' + sub.enteredAmount.toLocaleString('en-US', { minimumFractionDigits: sub.enteredAmount % 1 === 0 ? 0 : 2, maximumFractionDigits: 2 }) + ' / ' + sub.period
-        : (sub.period !== 'monthly' ? 'billed ' + fmt(sub.amountCHF) + ' / ' + sub.period : null);
+      const billedOriginal = sub.period !== 'monthly' ? 'billed ' + fmt(sub.amountCHF) + ' / ' + sub.period : null;
       return '<div class="subRow ' + (isUrgent ? 'urgent' : '') + '"><div style="min-width:0"><div class="subRowName">' + esc(sub.name) + '</div><div class="subRowPeriod">' + esc(sub.period) + '</div>'
         + (sub.renewal ? '<div class="subRowRenew">↻ renews ' + esc(formatRenewal(sub.renewal)) + '</div>' : '')
         + '<div class="subRowPills">' + (fromName ? '<span class="subPill">from · ' + esc(fromName) + '</span>' : '')
@@ -1554,8 +1552,7 @@ function wishViewHtml() {
     const pct = netWorth > 0 ? (item.amountCHF / netWorth) * 100 : null;
     const cls = pct == null ? '' : pctClass(pct); const clsName = cls === 'warn' ? 'warn' : cls === 'bad' ? 'bad' : '';
     const fill = pct == null ? 0 : Math.min(100, pct);
-    const originalLabel = (item.enteredCurrency && item.enteredAmount != null) ? ccyLabel(item.enteredCurrency) + ' ' + item.enteredAmount.toLocaleString('en-US', { maximumFractionDigits: 2 }) : fmt(item.amountCHF);
-    return '<div class="wishRow"><div class="wishRowH"><div><div class="wishRowName">' + esc(item.name) + '</div><div class="wishRowMeta">' + esc(originalLabel) + ' · added ' + formatActivityDate(item.ts) + '</div></div>'
+    return '<div class="wishRow"><div class="wishRowH"><div><div class="wishRowName">' + esc(item.name) + '</div><div class="wishRowMeta">added ' + formatActivityDate(item.ts) + '</div></div>'
       + '<div class="wishRowAmtWrap"><div class="wishRowAmt">' + esc(fmt(item.amountCHF)) + '</div><div class="wishRowPct ' + clsName + '">' + (pct == null ? '-' : pct.toFixed(2) + '%') + ' of NW</div></div>'
       + '<button type="button" class="iconBtn" data-act="delWish" data-id="' + item.id + '" title="Remove">×</button></div>'
       + '<div class="wishRowBar"><div class="wishRowBarFill ' + clsName + '" style="width:' + fill + '%"></div></div></div>';
@@ -1907,7 +1904,7 @@ document.addEventListener('input', e => {
     if (t.dataset.fixedprev) {
       const el = document.getElementById('fixedPrev-' + t.dataset.fixedprev); const acct = state.accounts.find(a => a.id === t.dataset.fixedprev);
       const amt = parseFloat(t.value);
-      if (el && acct) { if (amt > 0) { const w = Math.min(amt, fixedCalc(acct).gross); const r = fixedWithdrawNet(acct, w); el.textContent = 'You receive ' + fmtBrl(r.net) + ' after ' + fmtBrl(r.tax) + ' in taxes (IR/IOF).'; } else el.textContent = ''; }
+      if (el && acct) { if (amt > 0) { const w = Math.min(amt, fixedCalc(acct).gross); const r = fixedWithdrawNet(acct, w); el.textContent = 'You receive ' + fmtSel(r.net) + ' after ' + fmtSel(r.tax) + ' in taxes (IR/IOF).'; } else el.textContent = ''; }
     }
     if (t.dataset.orderprev) {
       const prevEl = document.getElementById('orderPreview');
