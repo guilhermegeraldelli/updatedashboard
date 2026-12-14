@@ -145,9 +145,9 @@
       'Pick the bank account the money left.': 'Escolha de qual conta o dinheiro saiu.',
       // renda fixa
       'Fixed income · CDB / Caixinhas': 'Renda fixa · CDB / Caixinhas', 'Fixed income': 'Renda fixa',
-      'Name (e.g. Caixinha Nubank)': 'Nome (ex.: Caixinha Nubank)', '% of CDI': '% do CDI',
+      'Name (e.g. Caixinha)': 'Nome (ex.: Caixinha)', '% CDI': '% CDI',
       '% of the CDI it pays (Nubank caixinhas: 115)': '% do CDI que rende (caixinhas do Nubank: 115)',
-      'Amount (R$)': 'Valor (R$)', 'Take from bank (optional)…': 'Tirar de qual banco (opcional)…', 'Send to bank (optional)…': 'Mandar pra qual banco (opcional)…',
+      'Amount (R$)': 'Valor (R$)', 'From bank (optional)': 'De qual banco (opcional)', 'To bank (optional)': 'Pra qual banco (opcional)',
       'Date of the deposit': 'Data da aplicação', '+ add CDB / caixinha': '+ adicionar CDB / caixinha',
       'Invested': 'Aplicado', 'Earned': 'Rendeu', 'Per day now': 'Por dia agora', 'Net if redeemed': 'Líquido no resgate',
       'After income tax (22.5% → 15% by time held) and IOF (first 30 days)': 'Depois do IR (22,5% → 15% conforme o prazo) e do IOF (primeiros 30 dias)',

@@ -366,7 +366,7 @@ body {
 .activityAmtCol { display:flex; flex-direction:column; align-items:flex-end; gap: 2px; }
 .activityBal { font-family: var(--font-mono); font-size: 10px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .flowCard { margin-top: var(--space-4); }
-.flowGrid { grid-template-columns: 0.9fr 0.55fr 1.3fr 1.2fr 0.9fr auto; }
+
 .flowList { margin-top: var(--space-3); }
 .flowList .activityRow:last-child { border-bottom: 0; }
 .fixedCard { grid-column: 1 / -1; }
@@ -379,15 +379,30 @@ body {
 .fixedGrossNum { font-family: var(--font-display); font-size: 22px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--fg); }
 .fixedGrossAlt { font-family: var(--font-mono); font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .fixedStats { display:grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-3); }
-@media (max-width: 720px) { .fixedStats { grid-template-columns: 1fr 1fr; } .flowGrid, .fixedAddGrid, .fixedMoveGrid { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 720px) { .fixedStats { grid-template-columns: 1fr 1fr; } }
 .fixedStat { display:flex; flex-direction:column; gap: 3px; }
 .fixedStatLabel { font-family: var(--font-mono); font-size: 9.5px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
 .fixedStatVal { font-family: var(--font-mono); font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--fg); }
 .fixedStatVal.up { color: var(--pos); } .fixedStatVal small { font-size: 10px; opacity: .75; }
 .fixedActions { display:flex; align-items:center; gap: var(--space-4); }
 .fixedActions .deleteBtn { margin-left:auto; }
-.fixedAddGrid { grid-template-columns: 1.4fr 0.6fr 0.9fr 1.2fr 0.9fr auto; }
-.fixedMoveGrid { grid-template-columns: 1fr 1.2fr 0.9fr auto auto; }
+
+.addGrid > .quickAddInput { min-width: 0; text-overflow: ellipsis; }
+/* two-row forms on a 6-column grid so every label fits */
+.addGrid.flowGrid, .addGrid.fixedAddGrid, .addGrid.fixedMoveGrid { grid-template-columns: repeat(6, minmax(0,1fr)); }
+.flowGrid > :nth-child(1) { grid-column: span 2; } .flowGrid > :nth-child(2) { grid-column: span 1; } .flowGrid > :nth-child(3) { grid-column: span 3; }
+.flowGrid > :nth-child(4) { grid-column: span 3; } .flowGrid > :nth-child(5) { grid-column: span 2; } .flowGrid > :nth-child(6) { grid-column: span 1; }
+.fixedAddGrid > :nth-child(1) { grid-column: span 3; } .fixedAddGrid > :nth-child(2) { grid-column: span 1; } .fixedAddGrid > :nth-child(3) { grid-column: span 2; }
+.fixedAddGrid > :nth-child(4) { grid-column: span 3; } .fixedAddGrid > :nth-child(5) { grid-column: span 2; } .fixedAddGrid > :nth-child(6) { grid-column: span 1; }
+.fixedMoveGrid > :nth-child(1) { grid-column: span 3; } .fixedMoveGrid > :nth-child(2) { grid-column: span 3; }
+.fixedMoveGrid > :nth-child(3) { grid-column: span 3; } .fixedMoveGrid > :nth-child(4) { grid-column: span 2; } .fixedMoveGrid > :nth-child(5) { grid-column: span 1; }
+.flowGrid .quickAddBtn, .fixedAddGrid .quickAddBtn, .fixedMoveGrid .quickAddBtn { min-height: 38px; }
+@media (max-width: 720px) {
+  .addGrid.flowGrid, .addGrid.fixedAddGrid { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .flowGrid > *, .fixedAddGrid > *, .fixedMoveGrid > * { grid-column: span 1 !important; }
+  .flowGrid > :nth-child(3), .flowGrid > :nth-child(4), .fixedAddGrid > :nth-child(1), .fixedAddGrid > :nth-child(4), .fixedMoveGrid > :nth-child(1), .fixedMoveGrid > :nth-child(2), .fixedMoveGrid > :nth-child(3) { grid-column: 1 / -1 !important; }
+  .addGrid.fixedMoveGrid { grid-template-columns: minmax(0,1fr) 44px; }
+}
 .fixedSrc { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.04em; color: var(--muted); }
 .activityEmpty { color: var(--muted); text-align:center; padding: var(--space-5) 0; }
 
@@ -1277,7 +1292,7 @@ function fixedItemHtml(acct) {
     const prev = isOut && amt > 0 ? (() => { const w = Math.min(amt, c.gross); const r = fixedWithdrawNet(acct, w); return 'You receive ' + fmtBrl(r.net) + ' after ' + fmtBrl(r.tax) + ' in taxes (IR/IOF).'; })() : '';
     form = '<div class="fixedForm"><div class="addGrid fixedMoveGrid">'
       + '<input class="quickAddInput" type="number" inputmode="decimal" step="0.01" min="0" placeholder="' + (isOut ? 'Amount (max ' + fmtBrl(c.gross) + ')' : 'Amount (R$)') + '" value="' + esc(d.brl) + '" data-draft="fixedMove.brl" data-fixedprev="' + acct.id + '" data-enter="fixedMoveGo" />'
-      + '<select class="quickAddInput" data-draft="fixedMove.bank">' + bankOptions(d.bank, isOut ? 'Send to bank (optional)…' : 'Take from bank (optional)…') + '</select>'
+      + '<select class="quickAddInput" data-draft="fixedMove.bank">' + bankOptions(d.bank, isOut ? 'To bank (optional)' : 'From bank (optional)') + '</select>'
       + '<input class="quickAddInput" type="date" value="' + esc(d.date || todayIso()) + '" max="' + todayIso() + '" data-draft="fixedMove.date" />'
       + '<button type="button" class="quickAddBtn" data-act="fixedMoveGo" data-id="' + acct.id + '">' + (isOut ? 'Redeem' : 'Save') + '</button>'
       + '<button type="button" class="iconBtn" data-act="fixedClose">×</button></div>'
@@ -1304,10 +1319,10 @@ function fixedCardHtml(netWorth) {
   const d = ui.drafts.fixedAdd;
   const add = showAdd
     ? '<div class="addGrid fixedAddGrid">'
-      + '<input class="quickAddInput" type="text" placeholder="Name (e.g. Caixinha Nubank)" value="' + esc(d.name) + '" data-draft="fixedAdd.name" data-enter="addFixed" />'
-      + '<input class="quickAddInput" type="number" step="1" min="1" placeholder="% of CDI" title="% of the CDI it pays (Nubank caixinhas: 115)" value="' + esc(d.pct) + '" data-draft="fixedAdd.pct" data-enter="addFixed" />'
+      + '<input class="quickAddInput" type="text" placeholder="Name (e.g. Caixinha)" value="' + esc(d.name) + '" data-draft="fixedAdd.name" data-enter="addFixed" />'
+      + '<input class="quickAddInput" type="number" step="1" min="1" placeholder="% CDI" title="% of the CDI it pays (Nubank caixinhas: 115)" value="' + esc(d.pct) + '" data-draft="fixedAdd.pct" data-enter="addFixed" />'
       + '<input class="quickAddInput" type="number" inputmode="decimal" step="0.01" min="0" placeholder="Amount (R$)" value="' + esc(d.brl) + '" data-draft="fixedAdd.brl" data-enter="addFixed" />'
-      + '<select class="quickAddInput" data-draft="fixedAdd.bank">' + bankOptions(d.bank, 'Take from bank (optional)…') + '</select>'
+      + '<select class="quickAddInput" data-draft="fixedAdd.bank">' + bankOptions(d.bank, 'From bank (optional)') + '</select>'
       + '<input class="quickAddInput" type="date" title="Date of the deposit" value="' + esc(d.date || todayIso()) + '" max="' + todayIso() + '" data-draft="fixedAdd.date" />'
       + '<button type="button" class="quickAddBtn" data-act="addFixed">+</button></div>'
     : '<button type="button" class="addToggle" data-act="showAdd" data-show="fixedAdd">+ add CDB / caixinha</button>';
