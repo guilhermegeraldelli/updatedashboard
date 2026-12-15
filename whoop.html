@@ -871,6 +871,14 @@ applyTheme(currentTheme);
   } catch (e) {}
   syncWhoopLive();
   syncFitbitLive();
+  // keep WHOOP current without a reload: when the app comes back to the
+  // front (e.g. the home-screen app left open overnight) and every 10 min
+  let lastWhoop = Date.now();
+  const refreshWhoop = () => { if (document.visibilityState === 'visible' && Date.now() - lastWhoop > 60000) { lastWhoop = Date.now(); syncWhoopLive(); } };
+  document.addEventListener('visibilitychange', refreshWhoop);
+  window.addEventListener('focus', refreshWhoop);
+  window.addEventListener('pageshow', refreshWhoop);
+  setInterval(() => { if (Date.now() - lastWhoop > 600000) refreshWhoop(); }, 60000);
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>

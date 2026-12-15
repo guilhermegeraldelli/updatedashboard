@@ -101,12 +101,31 @@ module.exports = async (req, res) => {
   }
   const at = t.access;
 
-  const [recs, slps, cycs] = await Promise.all([
-    list('/v2/recovery?limit=14', at),
-    list('/v2/activity/sleep?limit=7', at),
+  const [recsRaw, slpsRaw, cycsRaw] = await Promise.all([
+    list('/v2/recovery?limit=25', at),
+    list('/v2/activity/sleep?limit=25', at),
     list('/v2/cycle?limit=7', at),
   ]);
-  const rec = recs[0] || null, slp = slps[0] || null, cyc = cycs[0] || null;
+  // Never trust WHOOP's list order, and never take the first record blindly:
+  //  • cycles newest-first by start; cyc = the current (today's) cycle
+  //  • recovery = the SCORED one belonging to today's cycle; if today's isn't
+  //    scored yet (still asleep / processing), the newest scored one, flagged
+  //    `recoveryPending` so the UI can say so instead of showing a wrong day
+  //  • sleep = the night that recovery was computed from (never a nap)
+  const tsOf = (x, k) => { const v = Date.parse(pick(x, [k]) || ''); return isFinite(v) ? v : 0; };
+  const newest = (k) => (a, b) => tsOf(b, k) - tsOf(a, k);
+  const scored = (x) => { const s = pick(x, ['score_state']); return s == null || s === 'SCORED'; };
+  const cycs = cycsRaw.slice().sort(newest('start'));
+  const recs = recsRaw.filter(r => scored(r) && pick(r, ['score.recovery_score', 'recovery_score']) != null)
+    .sort((a, b) => (tsOf(b, 'created_at') - tsOf(a, 'created_at')) || (tsOf(b, 'updated_at') - tsOf(a, 'updated_at')));
+  const slps = slpsRaw.filter(s => !pick(s, ['nap']) && scored(s)).sort(newest('start'));
+  const cyc = cycs[0] || null;
+  const recToday = cyc ? recs.find(r => String(pick(r, ['cycle_id'])) === String(pick(cyc, ['id']))) : null;
+  const rec = recToday || recs[0] || null;
+  const recovsCycle = rec ? cycs.find(c => String(pick(c, ['id'])) === String(pick(rec, ['cycle_id']))) : null;
+  const slp = (rec && slps.find(s => String(pick(s, ['id'])) === String(pick(rec, ['sleep_id'])))) || slps[0] || null;
+  const recoveryPending = !!(cyc && !recToday);
+  const recoveryDate = recovsCycle ? pick(recovsCycle, ['start']) : (rec ? pick(rec, ['created_at']) : null);
 
   const recovery = pick(rec, ['score.recovery_score', 'recovery_score']);
   const hrv = pick(rec, ['score.hrv_rmssd_milli', 'hrv_rmssd_milli']);
@@ -126,7 +145,7 @@ module.exports = async (req, res) => {
 
   // History (oldest → newest) for the standalone's trend + sleep-debt views.
   const recoveryTrend = recs.map(r => pick(r, ['score.recovery_score', 'recovery_score'])).filter(v => v != null).reverse();
-  const sleepDebt7d = slps.map(s => {
+  const sleepDebt7d = slps.slice(0, 7).map(s => {
     const start = pick(s, ['start']);
     const day = start ? new Date(start).toLocaleDateString('en-US', { weekday: 'short' }) : '';
     const hours = asleepHours(s);
@@ -138,6 +157,7 @@ module.exports = async (req, res) => {
   const payload = {
     connected: true, source: 'whoop', ts: Date.now(),
     recovery: recovery != null ? Math.round(recovery) : null,
+    recoveryPending, recoveryDate,
     hrv: hrv != null ? Math.round(hrv) : null,
     rhr: rhr != null ? Math.round(rhr) : null,
     sleepPerf: sleepPerf != null ? Math.round(sleepPerf) : null,
@@ -150,7 +170,7 @@ module.exports = async (req, res) => {
     steps, stepsAvg7, stepsWeek,
   };
   // If WHOOP returned nothing at all (e.g. a brief outage), serve the last good numbers.
-  const empty = !recs.length && !slps.length && !cycs.length;
+  const empty = !recsRaw.length && !slpsRaw.length && !cycsRaw.length;
   if (empty && t.conn && t.conn.last) {
     res.statusCode = 200; res.end(JSON.stringify(Object.assign({}, t.conn.last, { stale: true }))); return;
   }

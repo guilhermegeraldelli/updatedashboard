@@ -43,7 +43,7 @@
       // vitals
       'Today’s vitals': 'Sinais vitais de hoje', 'No vitals yet': 'Ainda sem sinais vitais',
       'Add vitals': 'Adicionar sinais vitais', 'Update vitals': 'Atualizar sinais vitais',
-      'Recovery': 'Recuperação', 'Recovery · est': 'Recuperação · est.', 'In bed': 'Na cama',
+      'Recovery': 'Recuperação', 'Recovery · est': 'Recuperação · est.', 'Yesterday · scoring': 'Ontem · a calcular', 'In bed': 'Na cama',
       'Resting HR': 'FC em repouso', 'Steps': 'Passos', 'No data yet — add vitals to go live': 'Sem dados ainda — adicione sinais vitais para ativar',
       'just now': 'agora mesmo', 'clear vitals': 'limpar sinais vitais', 'Cancel': 'Cancelar',
       'Clear today’s vitals from the suite?': 'Limpar os sinais vitais de hoje de todo o painel?',
