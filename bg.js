@@ -50,6 +50,19 @@
   (document.head || document.documentElement).appendChild(st);
   if (framed) return;
 
+  // iPhone home-screen app: the status bar is see-through, so content scrolled
+  // up shows under the clock and battery. A blurred strip covers that area
+  // (its height is the safe-area inset, so it is 0 and invisible elsewhere).
+  function shield() {
+    if (!document.body || document.querySelector('.sbShield')) return;
+    var s = document.createElement('style');
+    s.textContent = '.sbShield{position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top,0px);z-index:900;pointer-events:none;background:rgba(5,8,7,.82);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}';
+    document.head.appendChild(s);
+    var d = document.createElement('div'); d.className = 'sbShield'; d.setAttribute('aria-hidden', 'true');
+    document.body.insertBefore(d, document.body.firstChild);
+  }
+  if (document.body) shield(); else document.addEventListener('DOMContentLoaded', shield);
+
   // Keep content clear of the notch / Dynamic Island when the app runs from the
   // home screen (content can draw under the status bar there). Pages whose body
   // already pads for it are left alone; a page that handles it itself sets

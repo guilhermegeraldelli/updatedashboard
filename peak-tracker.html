@@ -430,8 +430,9 @@ body{ background:var(--bg); color:var(--fg); font-family:var(--ui); -webkit-font
 @keyframes starSpin{ from{ transform:rotate(0) } to{ transform:rotate(360deg) } }
 @media (prefers-reduced-motion:reduce){ .gem,.bigRing .glow,.tkLive .d,.tkTrack,.glowStar{ animation:none } }
 </style>
+<style>.sbShield{position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top,0px);z-index:900;pointer-events:none;background:rgba(5,8,7,.82);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}</style>
 </head>
-<body>
+<body><div class="sbShield" aria-hidden="true"></div>
 <div class="grain"></div>
 <div class="glowStar tl" aria-hidden><svg viewBox="0 0 24 24"><path d="M12 0L14.8 9.2L24 12L14.8 14.8L12 24L9.2 14.8L0 12L9.2 9.2L12 0Z" fill="#6EE7B7"/></svg></div>
 <div class="glowStar tr" aria-hidden><svg viewBox="0 0 24 24"><path d="M12 0L14.8 9.2L24 12L14.8 14.8L12 24L9.2 14.8L0 12L9.2 9.2L12 0Z" fill="#6EE7B7"/></svg></div>
