@@ -781,12 +781,17 @@ function profileStats(){ const p=profile()||{}; const out=[]; const imperial=p.u
 
 /* ---- times ---- */
 function parseHM(s){ if(!s)return null; const m=String(s).match(/(\d{1,2}):(\d{2})/); if(!m)return null; return (+m[1])+(+m[2])/60; }
-function wakeBed(){ const h=health(); let wake=parseHM(h&&h.wakeTime), bed=parseHM(h&&h.bedtime);
+/* YOUR wake / sleep times live in their own key, so they stay exactly as you
+ * set them: the WHOOP / Apple syncs rewrite patron_health_v1 every refresh and
+ * used to wipe them. db.js syncs this key to your other devices (phone). */
+const SLEEP_KEY='peak_sleep_times_v1';
+function mySleep(){ const s=readLS(SLEEP_KEY); return (s&&(s.wakeTime||s.bedtime))?s:null; }
+function wakeBed(){ const h=health(), s=mySleep(); let wake=parseHM((s&&s.wakeTime)||(h&&h.wakeTime)), bed=parseHM((s&&s.bedtime)||(h&&h.bedtime));
   if(wake==null||bed==null){ const hw=histWakeBed(); if(wake==null)wake=hw.wake; if(bed==null)bed=hw.bed; } // your real chronotype
   if(wake==null)wake=7; if(bed==null)bed=23; return {wake,bed}; }
 /* do we have a REAL wake/bed time from vitals (manual / Apple) or your history?
  * Whoop gives sleep duration but not a wake clock-time, so that alone isn't enough. */
-function hasWakeBedData(){ const h=health(); if(h&&(h.wakeTime||h.bedtime))return true; const hw=histWakeBed(); return hw.wake!=null||hw.bed!=null; }
+function hasWakeBedData(){ if(mySleep())return true; const h=health(); if(h&&(h.wakeTime||h.bedtime))return true; const hw=histWakeBed(); return hw.wake!=null||hw.bed!=null; }
 function clockOf(t){ t=((t%24)+24)%24; let hh=Math.floor(t); const mm=Math.round((t-hh)*60); let m2=mm; if(m2===60){hh+=1;m2=0;} const ap=hh<12?'AM':'PM'; let h12=hh%12; if(h12===0)h12=12; return h12+(m2?':'+String(m2).padStart(2,'0'):'')+' '+ap; }
 function nowT(){ const d=new Date(); return d.getHours()+d.getMinutes()/60; }
 function tToMs(t){ const d=new Date(); d.setHours(0,0,0,0); return d.getTime()+t*3600000; }
@@ -886,7 +891,7 @@ function peakOf(curve){ const {wake,bed}=wakeBed(); let best=curve[0]; for(const
 function optimalSleep(){ const h=health(); const wake=wakeBed().wake; const need=(h&&typeof h.sleepTargetHours==='number')?h.sleepTargetHours:8; const bed=((wake-need)%24+24)%24; return {bed:Math.round(bed*4)/4, wake:Math.round(wake*4)/4, need}; }
 /* the sleep window we DRAW: wake comes from vitals (the past), but bedtime is
  * YOUR choice — use it when you've set one, else fall back to the recommended bed. */
-function planSleep(){ const h=health(); const wake=wakeBed().wake; const bedH=(h&&h.bedtime)?parseHM(h.bedtime):null;
+function planSleep(){ const h=health(), s=mySleep(); const wake=wakeBed().wake; const bedS=(s&&s.bedtime)||(h&&h.bedtime); const bedH=bedS?parseHM(bedS):null;
   const bed=(bedH!=null)?bedH:optimalSleep().bed; return {wake:Math.round(wake*4)/4, bed:Math.round(bed*4)/4}; }
 function floatTo24(t){ t=((t%24)+24)%24; let H=Math.floor(t), M=Math.round((t-H)*60); if(M===60){H++;M=0;} return String(H%24).padStart(2,'0')+':'+String(M).padStart(2,'0'); }
 let sleepEditOpen=false, sleepEditWake=6.75, sleepEditBed=22.75;
@@ -904,8 +909,8 @@ function sleepEditPopHtml(){ if(!sleepEditOpen)return '';
     +'<div class="sleepEditBtns"><button class="sleepEditCancel" data-sleepcancel="1">Cancel</button><button class="sleepEditSaveBtn" data-sleepsave="1">Save</button></div>'
     +'</div>'; }
 function openSleepEdit(){ const ps=planSleep(); sleepEditWake=ps.wake; sleepEditBed=ps.bed; sleepEditOpen=true; render(); }
-function saveSleepTimes(wakeHM, bedHM){ const h=health()||{source:'manual',connected:true}; const n=Object.assign({},h);
-  if(wakeHM)n.wakeTime=wakeHM; if(bedHM)n.bedtime=bedHM; n.connected=true; n.ts=Date.now(); saveHealth(n); _hl=undefined; sleepEditOpen=false; render(); }
+function saveSleepTimes(wakeHM, bedHM){ const n=Object.assign({},mySleep()||{});
+  if(wakeHM)n.wakeTime=wakeHM; if(bedHM)n.bedtime=bedHM; n.ts=Date.now(); try{ localStorage.setItem(SLEEP_KEY,JSON.stringify(n)); }catch(e){} _hl=undefined; sleepEditOpen=false; render(); }
 
 /* ============================================================
  * Schedule — natural-language tasks mapped onto the peak curve
