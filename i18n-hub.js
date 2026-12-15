@@ -10,6 +10,14 @@
       'Edit your profile': 'Editar seu perfil', 'Favorite': 'Favorito',
       'Nocturne': 'Noturno', 'Aurora': 'Aurora', 'Daylight': 'Dia',
 
+      // goal equation
+      'Your equation': 'Sua equação', 'What is all of this for?': 'Pra que serve tudo isso?',
+      'Set your main goal and weigh how much each tile moves it. Your board then shows what matters most for it.': 'Defina sua meta principal e quanto cada bloco a move. O painel passa a mostrar o que mais importa pra ela.',
+      'Set your main goal': 'Definir meta principal', 'Main goal · y': 'Meta principal · y', 'Goal · y': 'Meta · y', '+ goal': '+ meta', 'Add a goal': 'Adicionar meta',
+      'y = Σ w·x — every tile below is an input; its badge is how much it moves this goal.': 'y = Σ w·x — cada bloco abaixo é uma entrada; o selo mostra quanto ele move essa meta.',
+      'Edit goal & weights': 'Editar meta e pesos', 'No weights yet.': 'Ainda sem pesos.', '★ Main goal': '★ Meta principal', 'Goal': 'Meta',
+      'In one sharp sentence': 'Em uma frase direta', 'Colour': 'Cor', 'Spread evenly': 'Dividir igual', 'Scale to 100%': 'Ajustar pra 100%', 'Delete goal': 'Excluir meta', 'Save': 'Salvar',
+      'Recovery': 'Recuperação', 'Nova': 'Nova', 'Peak': 'Peak',
       // tiles
       'PEAK TRACKER': 'PEAK TRACKER', 'Peak Tracker': 'Peak Tracker', 'Daily readiness · energy curve': 'Prontidão diária · curva de energia',
       'PEAK · STANDALONE': 'PEAK · AVULSO', 'Peak · Standalone': 'Peak · Avulso', 'Self-contained · share / download': 'Arquivo único · compartilhar / baixar',
@@ -87,6 +95,8 @@
       'Add your name to continue (or Skip for now).': 'Adicione seu nome para continuar (ou Pule por enquanto).',
     },
     patterns: [
+      [/^How far along · (\d+)%$/, (m) => 'Quanto já avançou · ' + m[1] + '%'],
+      [/^How much each tile moves it · (\d+)% of 100$/, (m) => 'Quanto cada bloco move · ' + m[1] + '% de 100'],
       [/^Welcome back, (.+)$/, (m) => 'Bem-vindo de volta, ' + m[1]],
       [/^updated (\d+)m ago$/, (m) => 'atualizado há ' + m[1] + ' min'],
       [/^updated (\d+)h ago$/, (m) => 'atualizado há ' + m[1] + ' h'],

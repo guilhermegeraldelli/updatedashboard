@@ -30,6 +30,7 @@ img{max-width:100%;height:auto}
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;600;700;800&family=Exo+2:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
 <script>try{document.documentElement.setAttribute("data-theme",localStorage.getItem("patron_theme")||"nocturne");}catch(e){document.documentElement.setAttribute("data-theme","nocturne");}</script>
 <script src="icons.js?v=1"></script>
+<script src="equation.js?v=1"></script>
 <style>
 /* ============================================================
  * Liam — the main dashboard. Bento hub linking every app
@@ -370,6 +371,56 @@ html.intro-done .card, html.intro-done .bento .card{ animation-duration:0s !impo
   .tileTitle { font-size: 24px; }
   .tileSub { font-size: 11.5px; }
 }
+
+/* ===== Goal equation (y = your goal, every tile an input) ===== */
+.eq{position:relative;margin:0 0 var(--space-6);padding:var(--space-5) var(--space-6);border:1px solid color-mix(in srgb,var(--ga,#6EE7B7) 34%,transparent);border-radius:var(--radius-lg);background:linear-gradient(135deg,color-mix(in srgb,var(--ga,#6EE7B7) 9%,transparent),transparent 60%),var(--bg-elevated);box-shadow:0 0 60px -30px var(--ga,#6EE7B7),var(--card-shadow);transition:border-color 1s ease,box-shadow 1s ease}
+.eqEmpty{--ga:#E8C878}
+.eqEyebrow{font-family:var(--font-mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--ga,var(--muted))}
+.eqEmptyRow{display:flex;align-items:center;justify-content:space-between;gap:var(--space-4);flex-wrap:wrap;margin-top:var(--space-2)}
+.eqEmptyTitle{font-size:var(--text-lg);font-weight:700;color:var(--fg)}
+.eqEmptyBody{margin:4px 0 0;color:var(--muted);font-size:var(--text-sm);max-width:520px}
+.eqTop{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);flex-wrap:wrap}
+.eqChips{display:flex;gap:6px;flex-wrap:wrap}
+.eqChip{appearance:none;border:1px solid var(--border);background:transparent;color:var(--muted-strong);font:600 11px var(--font-ui);padding:5px 11px;border-radius:999px;cursor:pointer;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;transition:background .2s,color .2s,border-color .2s}
+.eqChip:hover{color:var(--fg);border-color:var(--border-strong)}
+.eqChip.on{background:var(--ga);border-color:var(--ga);color:#0b0b0f}
+.eqAdd{border-style:dashed}
+.eqBody{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:var(--space-6);margin-top:var(--space-3);align-items:start}
+.eqTitle{margin:0;font-family:'Instrument Serif',Georgia,serif;font-style:italic;font-weight:400;font-size:clamp(26px,3.4vw,38px);line-height:1.1;color:var(--fg);overflow-wrap:anywhere}
+.eqProg{display:flex;align-items:center;gap:10px;margin-top:var(--space-3)}
+.eqProgBar{flex:1;height:6px;border-radius:999px;background:var(--track);overflow:hidden}
+.eqProgBar i,.eqWBar i{display:block;height:100%;border-radius:inherit;background:var(--ga);box-shadow:0 0 12px var(--ga);transition:width .8s var(--ease-premium)}
+.eqProgPct{font:600 12px var(--font-mono);color:var(--ga);min-width:38px;text-align:right}
+.eqHint{margin:var(--space-2) 0 0;color:var(--muted);font-size:12px}
+.eqEdit,.eqLink{appearance:none;background:none;border:0;padding:0;margin-top:var(--space-2);color:var(--muted-strong);font:600 11px var(--font-ui);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.eqEdit:hover,.eqLink:hover{color:var(--fg)}
+.eqWeights{display:flex;flex-direction:column;gap:7px}
+.eqW{display:grid;grid-template-columns:76px 1fr 38px;align-items:center;gap:10px;font-size:12px}
+.eqWName{color:var(--muted-strong);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.eqWBar{height:5px;border-radius:999px;background:var(--track);overflow:hidden}
+.eqWBar i{opacity:.85}
+.eqWPct{font:600 11px var(--font-mono);color:var(--fg);text-align:right}
+.eqBadge{position:absolute;top:12px;right:12px;z-index:3;pointer-events:none;font:700 10px var(--font-mono);letter-spacing:.04em;padding:3px 8px;border-radius:999px;color:#0b0b0f;background:var(--ga);box-shadow:0 0 14px color-mix(in srgb,var(--ga) 55%,transparent)}
+.vitals{position:relative}
+@media (max-width:720px){.eqBody{grid-template-columns:1fr;gap:var(--space-4)}.eq{padding:var(--space-4)}}
+.eqVeil{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,.62);backdrop-filter:blur(6px)}
+.eqSheet{width:min(520px,100%);max-height:calc(100vh - 40px);overflow:auto;background:var(--bg-elevated);border:1px solid var(--border-strong);border-radius:16px;padding:18px 20px 20px;box-shadow:0 24px 60px rgba(0,0,0,.6)}
+.eqSheetHead{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.eqX{background:none;border:0;color:var(--muted);font-size:24px;line-height:1;cursor:pointer;padding:2px 6px}
+.eqLbl{display:block;margin:14px 0 6px;font:600 10px var(--font-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.eqLbl b{color:var(--fg)} .eqLbl b.off{color:var(--warn)}
+.eqIn{width:100%;min-width:0;background:rgba(0,0,0,.25);border:1px solid var(--border);color:var(--fg);border-radius:10px;padding:10px 12px;font:14px var(--font-ui)}
+.eqIn:focus{outline:none;border-color:var(--border-strong)}
+.eqRange{width:100%;accent-color:#E8C878}
+.eqSw{display:flex;gap:8px;flex-wrap:wrap}
+.eqSwB{width:26px;height:26px;border-radius:50%;border:2px solid transparent;cursor:pointer}
+.eqSwB.on{border-color:var(--fg)}
+.eqGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.eqTile{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;color:var(--muted-strong)}
+.eqNum{width:78px;text-align:right}
+.eqBtns{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:16px}
+.eqDel{color:var(--neg)}
+.eqSave{margin-left:auto}
 </style>
 </head>
 <body>
@@ -683,7 +734,7 @@ function cardHtml(a, i){
   const chips = a.links ? '<span class="tileLinks">' + a.links.map(l => '<a class="tileLink" href="group.html?g=' + a.group + '#' + l.tab + '">' + esc(l.name) + '</a>').join('') + '</span>' : '';
   return '<div class="card' + (a.wide ? ' tileWide' : '') + (a.links ? ' tileGroup' : '') + '" style="--accent:' + accent + '">'
     + '<a class="tileMain" href="' + (a.group ? 'group.html?g=' + a.group : a.file) + '" aria-label="' + esc(a.name) + '"></a>'
-    + '<span class="tileNum">' + num + '</span>'
+    + '<span class="tileNum">' + num + '</span>' + (window.DashEq ? window.DashEq.badge(a.file) : '')
     + '<span class="tileIcon" aria-hidden>' + iconSvg(a.iconFile || a.file) + '</span>'
     + '<span class="tileSpacer"></span>'
     + (st ? '<span class="tileStat">' + esc(st.label) + ' · <b>' + esc(st.value) + '</b></span>' : '')
@@ -794,8 +845,10 @@ let lastRender = null;
 function render(){
   try { const bn = brandName(); document.title = (bn === 'Dashboard' ? 'Dashboard' : bn + ' · dashboard'); } catch(e){}
   const app = document.getElementById('app');
-  const top = headerHtml() + tickerHtml() + remindersHtml();
-  const bento = '<div class="bento">' + vitalsTileHtml() + APPS.map(cardHtml).join('') + '</div>';
+  const eq = window.DashEq ? window.DashEq.html() : '';
+  const top = headerHtml() + eq + tickerHtml() + remindersHtml();
+  const vit = vitalsTileHtml();
+  const bento = '<div class="bento">' + (window.DashEq ? vit.replace('<section class="vitals">', '<section class="vitals">' + window.DashEq.badge('vitals')) : vit) + APPS.map(cardHtml).join('') + '</div>';
   const oldBento = app.querySelector(':scope > .bento');
   if (lastRender && lastRender.top === top && lastRender.bento === bento && oldBento) { /* nothing changed */ }
   else if (lastRender && lastRender.top === top && oldBento) {
