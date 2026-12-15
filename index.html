@@ -30,7 +30,8 @@ img{max-width:100%;height:auto}
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;600;700;800&family=Exo+2:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
 <script>try{document.documentElement.setAttribute("data-theme",localStorage.getItem("patron_theme")||"nocturne");}catch(e){document.documentElement.setAttribute("data-theme","nocturne");}</script>
 <script src="icons.js?v=1"></script>
-<script src="equation.js?v=1"></script>
+<script src="vee-tiles.js?v=1"></script>
+<script src="equation.js?v=2"></script>
 <style>
 /* ============================================================
  * Liam — the main dashboard. Bento hub linking every app
@@ -372,45 +373,109 @@ html.intro-done .card, html.intro-done .bento .card{ animation-duration:0s !impo
   .tileSub { font-size: 11.5px; }
 }
 
-/* ===== Goal equation (y = your goal, every tile an input) ===== */
-.eq{position:relative;margin:0 0 var(--space-6);padding:var(--space-5) var(--space-6);border:1px solid color-mix(in srgb,var(--ga,#6EE7B7) 34%,transparent);border-radius:var(--radius-lg);background:linear-gradient(135deg,color-mix(in srgb,var(--ga,#6EE7B7) 9%,transparent),transparent 60%),var(--bg-elevated);box-shadow:0 0 60px -30px var(--ga,#6EE7B7),var(--card-shadow);transition:border-color 1s ease,box-shadow 1s ease}
+/* ===== Vitality design: goal equation (y), living tile art, header crystal ===== */
+/* goal chips above the y tile */
+.eqChips{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
+.eqChip{appearance:none;border:1px solid color-mix(in srgb,var(--ga,#6EE7B7) 30%,transparent);background:transparent;color:var(--ga,var(--muted-strong));font:500 11px var(--font-mono);letter-spacing:.12em;text-transform:uppercase;padding:7px 15px;border-radius:999px;cursor:pointer;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;transition:color .5s,background .5s,border-color .5s}
+.eqChip:hover{border-color:color-mix(in srgb,var(--ga,#6EE7B7) 60%,transparent)}
+.eqChip.on{background:color-mix(in srgb,var(--ga) 12%,transparent);border-color:color-mix(in srgb,var(--ga) 55%,transparent)}
+.eqAdd{border-style:dashed;color:var(--muted)}
+/* y — the mentor tile: glass, wires feeding the V, the goal in serif */
+.vtTile{position:relative;overflow:hidden;isolation:isolate;border-radius:20px;border:1px solid rgba(167,243,208,.10);
+  background:linear-gradient(165deg,rgba(16,26,22,.55) 0%,rgba(7,12,10,.40) 100%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 22px 50px -30px rgba(0,0,0,.75)}
+.eq{margin:0 0 var(--space-6);height:clamp(240px,34vh,320px);transition:border-color 1s ease,box-shadow 1s ease}
+.eq{border-color:color-mix(in srgb,var(--ga,#6EE7B7) 22%,transparent)}
 .eqEmpty{--ga:#E8C878}
-.eqEyebrow{font-family:var(--font-mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--ga,var(--muted))}
-.eqEmptyRow{display:flex;align-items:center;justify-content:space-between;gap:var(--space-4);flex-wrap:wrap;margin-top:var(--space-2)}
-.eqEmptyTitle{font-size:var(--text-lg);font-weight:700;color:var(--fg)}
-.eqEmptyBody{margin:4px 0 0;color:var(--muted);font-size:var(--text-sm);max-width:520px}
-.eqTop{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);flex-wrap:wrap}
-.eqChips{display:flex;gap:6px;flex-wrap:wrap}
-.eqChip{appearance:none;border:1px solid var(--border);background:transparent;color:var(--muted-strong);font:600 11px var(--font-ui);padding:5px 11px;border-radius:999px;cursor:pointer;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;transition:background .2s,color .2s,border-color .2s}
-.eqChip:hover{color:var(--fg);border-color:var(--border-strong)}
-.eqChip.on{background:var(--ga);border-color:var(--ga);color:#0b0b0f}
-.eqAdd{border-style:dashed}
-.eqBody{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:var(--space-6);margin-top:var(--space-3);align-items:start}
-.eqTitle{margin:0;font-family:'Instrument Serif',Georgia,serif;font-style:italic;font-weight:400;font-size:clamp(26px,3.4vw,38px);line-height:1.1;color:var(--fg);overflow-wrap:anywhere}
-.eqProg{display:flex;align-items:center;gap:10px;margin-top:var(--space-3)}
-.eqProgBar{flex:1;height:6px;border-radius:999px;background:var(--track);overflow:hidden}
-.eqProgBar i,.eqWBar i{display:block;height:100%;border-radius:inherit;background:var(--ga);box-shadow:0 0 12px var(--ga);transition:width .8s var(--ease-premium)}
-.eqProgPct{font:600 12px var(--font-mono);color:var(--ga);min-width:38px;text-align:right}
-.eqHint{margin:var(--space-2) 0 0;color:var(--muted);font-size:12px}
-.eqEdit,.eqLink{appearance:none;background:none;border:0;padding:0;margin-top:var(--space-2);color:var(--muted-strong);font:600 11px var(--font-ui);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
-.eqEdit:hover,.eqLink:hover{color:var(--fg)}
-.eqWeights{display:flex;flex-direction:column;gap:7px}
-.eqW{display:grid;grid-template-columns:76px 1fr 38px;align-items:center;gap:10px;font-size:12px}
-.eqWName{color:var(--muted-strong);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.eqWBar{height:5px;border-radius:999px;background:var(--track);overflow:hidden}
-.eqWBar i{opacity:.85}
-.eqWPct{font:600 11px var(--font-mono);color:var(--fg);text-align:right}
-.eqBadge{position:absolute;top:12px;right:12px;z-index:3;pointer-events:none;font:700 10px var(--font-mono);letter-spacing:.04em;padding:3px 8px;border-radius:999px;color:#0b0b0f;background:var(--ga);box-shadow:0 0 14px color-mix(in srgb,var(--ga) 55%,transparent)}
+.vtDisc{position:absolute;left:62%;top:45%;width:320px;height:320px;transform:translate(-50%,-50%);z-index:1;pointer-events:none;
+  background:radial-gradient(circle,rgba(110,231,183,.11) 0%,rgba(110,231,183,.05) 42%,transparent 66%);animation:vtDisc 9s cubic-bezier(.16,1,.3,1) infinite}
+@keyframes vtDisc{0%,100%{opacity:.75;transform:translate(-50%,-50%) scale(.97)}50%{opacity:1;transform:translate(-50%,-50%) scale(1.03)}}
+.vtVee{position:absolute;top:0;bottom:0;left:24%;width:76%;height:100%;z-index:2}
+.vtScrim{position:absolute;inset:0;z-index:4;pointer-events:none;background:linear-gradient(105deg,rgba(4,6,10,.82) 0%,rgba(4,6,10,.3) 38%,transparent 58%)}
+.eqIn2{position:absolute;left:26px;top:24px;bottom:44px;z-index:6;max-width:min(520px,58%);display:flex;flex-direction:column;justify-content:flex-end;gap:8px}
+.eqEyebrow{font-family:var(--font-mono);font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--ga,#6EE7B7)}
+.eqTitle{margin:0;font-family:'Instrument Serif',Georgia,serif;font-style:italic;font-weight:400;font-size:clamp(28px,3.6vw,44px);line-height:1.05;color:#fff;overflow-wrap:anywhere;text-shadow:0 2px 20px rgba(0,0,0,.5)}
+.eqEmptyBody{margin:0;color:rgba(255,255,255,.62);font-size:13.5px;max-width:420px}
+.eqCta{align-self:flex-start;margin-top:4px}
+.eqKicker{position:absolute;left:26px;bottom:18px;z-index:6;font-family:var(--font-mono);font-size:10.5px;font-weight:500;letter-spacing:.18em;text-transform:uppercase;color:var(--ga,#6EE7B7);opacity:.85}
+.eqProg{display:flex;align-items:center;gap:10px;max-width:340px}
+.eqProgBar{flex:1;height:4px;border-radius:999px;background:rgba(255,255,255,.08);overflow:hidden}
+.eqProgBar i{display:block;height:100%;border-radius:inherit;background:var(--ga);box-shadow:0 0 12px var(--ga);transition:width .8s var(--ease-premium)}
+.eqProgPct{font:500 11px var(--font-mono);color:var(--ga);min-width:36px}
+.eqEdit,.eqLink{appearance:none;background:none;border:0;padding:0;align-self:flex-start;color:rgba(255,255,255,.55);font:500 11px var(--font-mono);letter-spacing:.06em;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.eqEdit:hover,.eqLink:hover{color:#fff}
+@media (max-width:720px){.eq{height:auto;min-height:250px}.eqIn2{position:relative;left:auto;top:auto;bottom:auto;max-width:none;padding:22px 20px 46px;min-height:250px}.vtVee{left:20%;width:80%;opacity:.55}.eqKicker{left:20px}}
+/* x — every tile: glass, its own line art with a living orb, its weight big */
+.bento .card{background:linear-gradient(165deg,rgba(16,26,22,.55) 0%,rgba(7,12,10,.40) 100%);border-color:rgba(167,243,208,.10);isolation:isolate;overflow:hidden}
+.bento .card:hover{background:linear-gradient(165deg,rgba(22,34,29,.62) 0%,rgba(9,15,13,.46) 100%)}
+.bento .card > .vtAurora{position:absolute;inset:0;z-index:0;pointer-events:none;background:radial-gradient(ellipse 85% 75% at 58% 38%,rgba(110,231,183,.06),transparent 64%)}
+.bento .card > .vtArt{position:absolute;left:0;top:0;width:100%;height:100%;z-index:0;pointer-events:none}
+.bento .card.fin > .vtAurora{background:radial-gradient(ellipse 85% 75% at 58% 38%,rgba(232,150,74,.07),transparent 64%)}
+.bento .card > .vtShade{position:absolute;inset:0;z-index:0;pointer-events:none;background:linear-gradient(to top,rgba(4,7,6,.62) 0%,rgba(4,7,6,.16) 32%,transparent 56%)}
+.vtArt .mot{fill:none;stroke:rgba(110,231,183,.92);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 3px rgba(110,231,183,.55)) drop-shadow(0 0 9px rgba(110,231,183,.32))}
+.vtArt .motd{fill:none;stroke:rgba(110,231,183,.52);stroke-width:1.4;stroke-linecap:round}
+.vtArt .node{fill:#eafff5;filter:drop-shadow(0 0 3px rgba(167,243,208,.95)) drop-shadow(0 0 7px rgba(110,231,183,.5))}
+.vtArt .glow{fill:url(#vEndpt);opacity:.9;animation:vtBreathe 5s cubic-bezier(.16,1,.3,1) infinite;transform-origin:center;transform-box:fill-box}
+@keyframes vtBreathe{0%,100%{opacity:.45;transform:scale(.92)}50%{opacity:.95;transform:scale(1.08)}}
+.fin .vtArt .node{fill:#ffeede;filter:drop-shadow(0 0 3px rgba(232,150,74,.95)) drop-shadow(0 0 7px rgba(232,150,74,.5))}
+.fin .vtArt .glow{fill:url(#vEndptA)}
+.fin .vtArt .mot{stroke:rgba(232,150,74,.92);filter:drop-shadow(0 0 3px rgba(232,150,74,.5)) drop-shadow(0 0 9px rgba(232,150,74,.3))}
+.vtArt .candle{fill:rgba(232,150,74,.16);stroke:rgba(232,150,74,.85);stroke-width:1.35;filter:drop-shadow(0 0 4px rgba(232,150,74,.28))}
+.vtArt .burst{pointer-events:none}
+.vtArt .burst *{vector-effect:non-scaling-stroke}
+.vtArt .burst.pop{animation:vbPop var(--d) cubic-bezier(.2,.7,.3,1) forwards}
+.vtArt .burst.tw{animation:vbTw var(--d) ease-out forwards}
+.vtArt .burst.orbit{animation:vbOrbit var(--d) cubic-bezier(.35,0,.4,1) forwards}
+.vtArt .burst.spiral{animation:vbSpiral var(--d) cubic-bezier(.3,0,.3,1) forwards}
+.vtArt .burst.conf{animation:vbConf var(--d) cubic-bezier(.2,.7,.3,1) forwards}
+.vtArt .burst.ponder{animation:vbPonder var(--d) ease-out forwards}
+@keyframes vbPop{from{transform:scale(var(--s0));opacity:var(--o0)}to{transform:scale(var(--s1));opacity:0}}
+@keyframes vbTw{0%{transform:scale(.6);opacity:0}40%{opacity:1}100%{transform:scale(1.35);opacity:0}}
+@keyframes vbOrbit{0%{transform:rotate(0);opacity:0}20%{opacity:1}100%{transform:rotate(360deg);opacity:0}}
+@keyframes vbSpiral{0%{transform:rotate(0) scale(.4);opacity:0}30%{opacity:1}100%{transform:rotate(220deg) scale(1.3);opacity:0}}
+@keyframes vbConf{0%{transform:scale(.3) rotate(0);opacity:1}100%{transform:scale(1.45) rotate(50deg);opacity:0}}
+@keyframes vbPonder{0%{transform:translateY(0) scale(.5);opacity:0}40%{opacity:1}100%{transform:translateY(-12px) scale(1);opacity:0}}
+/* the Vee centre (y tile) */
+.vtVee .chip{fill:rgba(110,231,183,.035);stroke:rgba(167,243,208,.4);stroke-width:1.6}
+.vtVee .wire{fill:none;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+.vtVee .feed{fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:5 195;opacity:0;will-change:stroke-dashoffset,opacity}
+.vtVee .ringgrp{opacity:0;will-change:opacity}
+.vtVee .ring-soft,.vtVee .ring-line{fill:none;stroke-linejoin:round;stroke:#A7F3D0}
+.vtVee .ring-soft{stroke-width:6;opacity:.38}
+.vtVee .ring-line{stroke-width:2.2;opacity:1}
+.vtVee .v-base{fill:none;stroke:#6EE7B7;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;opacity:.5;filter:drop-shadow(0 0 6px rgba(167,243,208,.4))}
+.vtVee .vm{fill:none;stroke:#6EE7B7;stroke-width:2.7;stroke-linecap:round;stroke-linejoin:round;will-change:opacity;filter:drop-shadow(0 0 2px rgba(240,255,245,.9))}
+/* the tile's share of the active goal, big and rolling */
+.eqBig{position:absolute !important;top:14px;right:70px;z-index:3;pointer-events:none;font-family:ui-monospace,Menlo,monospace;font-size:32px;font-weight:300;letter-spacing:.02em;font-variant-numeric:tabular-nums;color:var(--ga);opacity:.9;text-shadow:0 0 26px color-mix(in srgb,var(--ga) 35%,transparent);transition:color .8s ease}
+.vitals > .eqBig{right:22px;top:18px}
 .vitals{position:relative}
-@media (max-width:720px){.eqBody{grid-template-columns:1fr;gap:var(--space-4)}.eq{padding:var(--space-4)}}
+@media (max-width:520px){.eqBig{font-size:24px;right:62px;top:12px}}
+@media (prefers-reduced-motion:reduce){.vtArt .glow,.vtDisc{animation:none}}
+/* header crystal */
+.hdrLeft{display:flex;align-items:center;gap:14px;min-width:0}
+.hdrGem{flex:none;width:112px;height:112px;margin:-18px -6px -18px -18px;position:relative}
+.gemStage{position:relative;width:100%;height:100%;animation:gemHalo 3.9s ease-in-out infinite}
+.gemStage canvas{position:relative;z-index:1;width:100% !important;height:100% !important;display:block}
+@keyframes gemHalo{0%,100%{filter:drop-shadow(0 0 30px rgba(110,231,183,.12)) drop-shadow(0 0 70px rgba(110,231,183,.05))}50%{filter:drop-shadow(0 0 55px rgba(110,231,183,.22)) drop-shadow(0 0 120px rgba(110,231,183,.12))}}
+html.crystal-fallback .gemStage{border-radius:50%;background:radial-gradient(circle,rgba(110,231,183,.18) 0%,rgba(110,231,183,0) 70%)}
+.gemPulse{position:absolute;inset:0;z-index:0;pointer-events:none}
+.gemRing{position:absolute;top:50%;left:50%;width:55%;height:55%;margin-left:-27.5%;margin-top:-27.5%;border-radius:50%;border:1.5px solid rgba(110,231,183,.75);background:radial-gradient(circle,rgba(110,231,183,.08) 0%,rgba(110,231,183,0) 65%);opacity:0;animation:gemRing 1.6s ease-out forwards}
+@keyframes gemRing{0%{transform:scale(.55);opacity:0;border-width:2px}12%{opacity:.85}100%{transform:scale(2.4);opacity:0;border-width:.4px}}
+.gemDot{position:absolute;top:50%;left:50%;width:5px;height:5px;margin:-2.5px 0 0 -2.5px;border-radius:50%;background:#6EE7B7;box-shadow:0 0 10px rgba(110,231,183,.7),0 0 20px rgba(110,231,183,.45);opacity:0;animation:gemDot 1.5s cubic-bezier(.16,.84,.44,1) forwards}
+@keyframes gemDot{0%{transform:rotate(var(--angle)) translateY(0) scale(.4);opacity:0}15%{opacity:1}100%{transform:rotate(var(--angle)) translateY(-70px) scale(.7);opacity:0}}
+.gemSpark{position:absolute;width:7px;height:7px;margin:-3.5px 0 0 -3.5px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.95) 0%,rgba(167,243,208,.6) 45%,rgba(110,231,183,0) 70%);box-shadow:0 0 12px rgba(110,231,183,.7);opacity:0;animation:gemSpark 1.8s ease-out forwards}
+@keyframes gemSpark{0%{opacity:0;transform:scale(.3)}25%{opacity:1;transform:scale(1.4)}55%{opacity:.6;transform:scale(.9)}100%{opacity:0;transform:scale(.5)}}
+@media (max-width:520px){.hdrGem{width:84px;height:84px;margin:-12px -4px -12px -12px}}
+@media (prefers-reduced-motion:reduce){.gemStage,.gemRing,.gemDot,.gemSpark{animation:none}}
+/* goal editor */
 .eqVeil{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,.62);backdrop-filter:blur(6px)}
-.eqSheet{width:min(520px,100%);max-height:calc(100vh - 40px);overflow:auto;background:var(--bg-elevated);border:1px solid var(--border-strong);border-radius:16px;padding:18px 20px 20px;box-shadow:0 24px 60px rgba(0,0,0,.6)}
+.eqSheet{width:min(520px,100%);max-height:calc(100vh - 40px);overflow:auto;background:#0b100e;border:1px solid rgba(167,243,208,.16);border-radius:16px;padding:18px 20px 20px;box-shadow:0 24px 60px rgba(0,0,0,.6)}
 .eqSheetHead{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
 .eqX{background:none;border:0;color:var(--muted);font-size:24px;line-height:1;cursor:pointer;padding:2px 6px}
 .eqLbl{display:block;margin:14px 0 6px;font:600 10px var(--font-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
 .eqLbl b{color:var(--fg)} .eqLbl b.off{color:var(--warn)}
-.eqIn{width:100%;min-width:0;background:rgba(0,0,0,.25);border:1px solid var(--border);color:var(--fg);border-radius:10px;padding:10px 12px;font:14px var(--font-ui)}
-.eqIn:focus{outline:none;border-color:var(--border-strong)}
+.eqIn{width:100%;min-width:0;background:rgba(0,0,0,.3);border:1px solid rgba(255,255,255,.1);color:var(--fg);border-radius:10px;padding:10px 12px;font:14px var(--font-ui)}
+.eqIn:focus{outline:none;border-color:rgba(110,231,183,.45)}
 .eqRange{width:100%;accent-color:#E8C878}
 .eqSw{display:flex;gap:8px;flex-wrap:wrap}
 .eqSwB{width:26px;height:26px;border-radius:50%;border:2px solid transparent;cursor:pointer}
@@ -628,7 +693,7 @@ function headerHtml(){
   const chip = profile
     ? '<button type="button" class="profileChip" data-action="open-profile" title="Edit your profile"><span class="profileAvatar">' + esc((name || '·').charAt(0).toUpperCase()) + '</span>' + esc(name || 'Profile') + '</button>'
     : '<button type="button" class="profileChip profileChipNew" data-action="open-profile">Set up profile</button>';
-  return '<header class="header"><div><h1 class="title">' + esc(brandName()) + '</h1><p class="subtitle">' + greeting + '</p></div>'
+  return '<header class="header"><div class="hdrLeft"><div class="hdrGem" id="hdrGemSlot" aria-hidden="true"></div><div><h1 class="title">' + esc(brandName()) + '</h1><p class="subtitle">' + greeting + '</p></div></div>'
     + '<div class="headerControls">' + themeSegHtml() + chip
     + '<button type="button" class="gearBtn" data-action="open-profile" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>'
     + '</div></header>';
@@ -732,7 +797,9 @@ function cardHtml(a, i){
   const accent = a.accent || (m ? m[0] : "#6EE7B7");
   const num = "·" + String((i || 0) + 1).padStart(2, "0");
   const chips = a.links ? '<span class="tileLinks">' + a.links.map(l => '<a class="tileLink" href="group.html?g=' + a.group + '#' + l.tab + '">' + esc(l.name) + '</a>').join('') + '</span>' : '';
-  return '<div class="card' + (a.wide ? ' tileWide' : '') + (a.links ? ' tileGroup' : '') + '" style="--accent:' + accent + '">'
+  const vt = window.DashEq ? window.DashEq.art(a.file) : { attrs: '', html: '', cls: '' };
+  return '<div class="card' + (a.wide ? ' tileWide' : '') + (a.links ? ' tileGroup' : '') + (vt.cls || '') + '" style="--accent:' + accent + '"' + vt.attrs + '>'
+    + vt.html
     + '<a class="tileMain" href="' + (a.group ? 'group.html?g=' + a.group : a.file) + '" aria-label="' + esc(a.name) + '"></a>'
     + '<span class="tileNum">' + num + '</span>' + (window.DashEq ? window.DashEq.badge(a.file) : '')
     + '<span class="tileIcon" aria-hidden>' + iconSvg(a.iconFile || a.file) + '</span>'
@@ -857,8 +924,39 @@ function render(){
     app.innerHTML = top + bento;
   }
   if (!lastRender) setTimeout(() => document.documentElement.classList.add('intro-done'), 1600);
+  const changed = !lastRender || lastRender.top !== top || lastRender.bento !== bento;
   lastRender = { top, bento };
+  if (window.DashEq) window.DashEq.after(changed);
+  attachGem();
   renderModal();
+}
+
+/* ---- The Vitality crystal next to the greeting (3D, three.js; lazy-loaded once,
+   moved into the header after every render so it never restarts) ---- */
+let gemHost = null, gemCtl = null, gemLastPulse = null;
+function gemPulse(){
+  if (!gemHost) return;
+  const kinds = ['rings','particles','sparkles'];
+  let k; do { k = kinds[Math.floor(Math.random()*3)]; } while (k === gemLastPulse); gemLastPulse = k;
+  const layer = document.createElement('div'); layer.className = 'gemPulse';
+  if (k === 'rings') layer.innerHTML = '<span class="gemRing"></span><span class="gemRing" style="animation-delay:.18s"></span><span class="gemRing" style="animation-delay:.36s"></span>';
+  else if (k === 'particles') layer.innerHTML = Array.from({length:14}, (_, i) => '<span class="gemDot" style="--angle:' + (360/14*i) + 'deg"></span>').join('');
+  else layer.innerHTML = Array.from({length:14}, () => { const a = Math.random()*Math.PI*2, r = 32 + Math.random()*16; return '<span class="gemSpark" style="left:' + (50+Math.cos(a)*r) + '%;top:' + (50+Math.sin(a)*r) + '%;animation-delay:' + (Math.random()*.35).toFixed(2) + 's"></span>'; }).join('');
+  gemHost.insertBefore(layer, gemHost.firstChild);
+  setTimeout(() => layer.remove(), 2300);
+}
+function attachGem(){
+  const slot = document.getElementById('hdrGemSlot'); if (!slot) return;
+  if (!gemHost) {
+    gemHost = document.createElement('div'); gemHost.className = 'gemStage';
+    import('./gem.js?v=1').then(m => {
+      gemCtl = m.mountGem(gemHost, { onHappy: gemPulse });
+      // beyond its own hello, it plays a mood now and then so it feels alive
+      const MOODS = ['excited','love','proud','spin','focus'];
+      (function next(){ setTimeout(() => { if (!document.hidden && gemCtl) gemCtl.play(MOODS[Math.floor(Math.random()*MOODS.length)]); next(); }, (20 + Math.random()*18) * 1000); })();
+    }).catch(() => document.documentElement.classList.add('crystal-fallback'));
+  }
+  if (gemHost.parentNode !== slot) slot.appendChild(gemHost);
 }
 
 /* ---- Manual (no-band) self-report form: 1–5 ratings → readiness score ---- */

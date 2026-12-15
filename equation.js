@@ -57,38 +57,97 @@
     el.style.background = 'radial-gradient(60% 42% at 50% 0%,' + g.accent + '26,transparent 70%)';
   }
 
-  /* ---------- the panel on the board ---------- */
+  /* ---------- the panel on the board: y, the mentor tile ---------- */
+  // the template's centre art: six wires feed light into the V chip, the ring pulses
+  var VEE_ART = '<div class="vtDisc"></div><svg class="vtArt vtVee" viewBox="0 0 434 250" preserveAspectRatio="xMidYMid meet" aria-hidden="true">'
+    + '<path class="wire" style="stroke:rgba(167,243,208,.2)" d="M216 66 V2"/>'
+    + '<path class="wire" style="stroke:rgba(185,163,255,.2)" d="M262 96 H300 V40 H760"/>'
+    + '<path class="wire" style="stroke:rgba(232,200,120,.2)" d="M262 140 H320 V192 H760"/>'
+    + '<path class="wire" style="stroke:rgba(167,243,208,.2)" d="M190 158 V248"/>'
+    + '<path class="wire" style="stroke:rgba(185,163,255,.2)" d="M170 140 H114 V192 H-326"/>'
+    + '<path class="wire" style="stroke:rgba(232,200,120,.2)" d="M170 96 H134 V56 H-326"/>'
+    + '<g class="feedgrp"><path class="feed" pathLength="100" d="M216 2 V66"/><path class="feed" pathLength="100" d="M760 40 H300 V96 H262"/>'
+    + '<path class="feed" pathLength="100" d="M760 192 H320 V140 H262"/><path class="feed" pathLength="100" d="M190 248 V158"/>'
+    + '<path class="feed" pathLength="100" d="M-326 192 H114 V140 H170"/><path class="feed" pathLength="100" d="M-326 56 H134 V96 H170"/></g>'
+    + '<rect class="chip" x="170" y="66" width="92" height="92" rx="24"/>'
+    + '<g class="ringgrp"><rect class="ring-soft" x="170" y="66" width="92" height="92" rx="24"/><rect class="ring-line" x="170" y="66" width="92" height="92" rx="24"/></g>'
+    + '<g class="vgrp"><path class="v-base" d="M201 96 L216 129 L231 96"/><path class="vm" d="M201 96 L216 129 L231 96"/></g>'
+    + '</svg><div class="vtScrim"></div>';
+
   function html() {
     var g = active();
     if (!st.main.title) {
-      return '<section class="eq eqEmpty"><div class="eqEyebrow">Your equation</div>'
-        + '<div class="eqEmptyRow"><div><div class="eqEmptyTitle">What is all of this for?</div>'
-        + '<p class="eqEmptyBody">Set your main goal and weigh how much each tile moves it. Your board then shows what matters most for it.</p></div>'
-        + '<button type="button" class="btn btn-primary" data-eq="edit" data-id="main">Set your main goal</button></div></section>';
+      return '<section class="eq vtTile eqEmpty">' + VEE_ART
+        + '<div class="eqIn2"><div class="eqEyebrow">Your equation · y</div>'
+        + '<h2 class="eqTitle">What is all of this for?</h2>'
+        + '<p class="eqEmptyBody">Set your main goal and weigh how much each tile moves it. Every tile below becomes an input.</p>'
+        + '<button type="button" class="btn btn-primary eqCta" data-eq="edit" data-id="main">Set your main goal</button></div></section>';
     }
     var chips = all().filter(function (x) { return x.title; }).map(function (x) {
       return '<button type="button" class="eqChip' + (x.id === g.id ? ' on' : '') + '" data-eq="pick" data-id="' + x.id + '" style="--ga:' + x.accent + '">'
         + (x.id === 'main' ? '★ ' : '') + esc(x.title) + '</button>';
     }).join('') + '<button type="button" class="eqChip eqAdd" data-eq="add" title="Add a goal">+ goal</button>';
-    var ws = TILES.map(function (t) { return [t[0], Number(g.weights && g.weights[t[0]]) || 0]; })
-      .filter(function (x) { return x[1] > 0; }).sort(function (a, b) { return b[1] - a[1]; });
-    var bars = ws.map(function (x) {
-      return '<div class="eqW"><span class="eqWName">' + esc(tileName(x[0])) + '</span><span class="eqWBar"><i style="width:' + Math.min(100, x[1]) + '%"></i></span><span class="eqWPct">' + x[1] + '%</span></div>';
-    }).join('');
     var p = Math.max(0, Math.min(100, Number(g.progress) || 0));
-    return '<section class="eq" style="--ga:' + g.accent + '">'
-      + '<div class="eqTop"><div class="eqEyebrow">' + (g.id === 'main' ? 'Main goal' : 'Goal') + ' · y</div><div class="eqChips">' + chips + '</div></div>'
-      + '<div class="eqBody"><div class="eqLeft"><h2 class="eqTitle">' + esc(g.title) + '</h2>'
+    return '<div class="eqChips">' + chips + '</div>'
+      + '<section class="eq vtTile" style="--ga:' + g.accent + '">' + VEE_ART
+      + '<div class="eqIn2"><div class="eqEyebrow">' + (g.id === 'main' ? '★ Main goal' : 'Goal') + ' · y</div>'
+      + '<h2 class="eqTitle">' + esc(g.title) + '</h2>'
       + '<div class="eqProg"><span class="eqProgBar"><i style="width:' + p + '%"></i></span><span class="eqProgPct">' + p + '%</span></div>'
-      + '<p class="eqHint">y = Σ w·x — every tile below is an input; its badge is how much it moves this goal.</p>'
       + '<button type="button" class="eqEdit" data-eq="edit" data-id="' + g.id + '">Edit goal & weights</button></div>'
-      + '<div class="eqWeights">' + (bars || '<span class="eqHint">No weights yet.</span>') + '</div></div></section>';
+      + '<span class="eqKicker">Every tile is an input · y = Σ w·x</span></section>';
   }
-  // a tile's weight for the active goal, as a small badge
+  // a tile's share of the active goal: a big number that rolls to its value
   function badge(key) {
     var g = active(); if (!g.title) return '';
     var w = Number(g.weights && g.weights[key]) || 0;
-    return w > 0 ? '<span class="eqBadge" style="--ga:' + g.accent + '" title="Moves “' + esc(g.title) + '” by ' + w + '%">' + w + '%</span>' : '';
+    return '<span class="eqBig" data-wt="' + esc(key) + '" data-v="' + w + '" style="--ga:' + g.accent + '" title="Moves “' + esc(g.title) + '” by ' + w + '%">' + (key in shown ? shown[key] : w) + '%</span>';
+  }
+  var shown = {};
+
+  // the template's tile art: a line drawing per tile with a living orb on it
+  var ORB = '<g class="orb"><circle class="glow" r="10"/><circle class="node" r="3.4"/></g>';
+  var ART = {
+    'gym.html': { orb: 'wander', svg: '<svg class="vtArt" viewBox="0 0 658 118"><path class="mot" d="M44 66 L180 54 L300 60 L440 37 L530 45 L616 27"/>' + ORB + '</svg>' },
+    'fitband.html': { orb: 'wander', svg: '<svg class="vtArt" viewBox="0 0 434 118"><path class="mot" d="M40 58 Q120 34 200 58 T380 58"/><path class="motd" d="M40 80 Q120 56 200 80 T380 80"/>' + ORB + '</svg>' },
+    'peak.html': { orb: 'still', roam: 'ring', pt: '105,125', svg: '<svg class="vtArt" viewBox="0 0 210 250"><circle class="mot" cx="105" cy="125" r="40"/><g class="orb"><circle class="glow" r="12"/><circle class="node" r="3.4"/></g></svg>' },
+    'mentor.html': { orb: 'wander', svg: '<svg class="vtArt" viewBox="0 0 434 118"><path class="motd" d="M96 46 H338"/><path class="motd" d="M96 72 H338"/>' + ORB + '</svg>' },
+    'finance.html': { orb: 'hop', fin: true, svg: '<svg class="vtArt" viewBox="0 0 434 118"><g style="opacity:.8"><line class="mot" x1="190" y1="50" x2="190" y2="88"/><rect class="candle" x="184" y="58" width="12" height="20" rx="2"/><line class="mot" x1="252" y1="44" x2="252" y2="84"/><rect class="candle" x="246" y="51" width="12" height="23" rx="2"/><line class="mot" x1="314" y1="36" x2="314" y2="78"/><rect class="candle" x="308" y="43" width="12" height="25" rx="2"/><line class="mot" x1="376" y1="26" x2="376" y2="70"/><rect class="candle" x="370" y="33" width="12" height="27" rx="2"/></g><g class="orb"><circle class="glow" r="9"/><circle class="node" r="3.4"/></g></svg>' },
+    'creator.html': { orb: 'still', roam: 'spoke', pt: '105,112', svg: '<svg class="vtArt" viewBox="0 0 210 250"><g style="opacity:.65"><line class="motd" x1="105" y1="112" x2="105" y2="68"/><line class="motd" x1="105" y1="112" x2="145" y2="90"/><line class="motd" x1="105" y1="112" x2="145" y2="134"/><line class="motd" x1="105" y1="112" x2="65" y2="134"/><line class="motd" x1="105" y1="112" x2="65" y2="90"/></g>' + ORB + '</svg>' },
+    'goals.html': { orb: 'wander', svg: '<svg class="vtArt" viewBox="0 0 210 118"><path class="mot" d="M38 47 L74 47 L89 27 L104 70 L119 47 L172 47"/><g class="orb"><circle class="glow" r="8"/><circle class="node" r="3.2"/></g></svg>' }
+  };
+  // attributes + layers for a hub card
+  function art(key) {
+    var a = ART[key]; if (!a) return { attrs: '', html: '' };
+    return {
+      attrs: ' data-orb="' + a.orb + '"' + (a.roam ? ' data-roam="' + a.roam + '"' : '') + (a.pt ? ' data-pt="' + a.pt + '"' : ''),
+      cls: a.fin ? ' fin' : '',
+      html: '<span class="vtAurora" aria-hidden="true"></span>' + a.svg + '<span class="vtShade" aria-hidden="true"></span>'
+    };
+  }
+
+  // after the hub renders: bring the art to life and roll the weights
+  var stopAnim = null;
+  function after(changed) {
+    var root = document.getElementById('app'); if (!root) return;
+    if (!document.getElementById('vtDefs')) {
+      var d = document.createElement('div'); d.id = 'vtDefs'; d.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden';
+      d.innerHTML = '<svg width="0" height="0" aria-hidden="true"><defs>'
+        + '<radialGradient id="vEndpt"><stop offset="0" stop-color="#A7F3D0" stop-opacity=".9"/><stop offset=".45" stop-color="#6EE7B7" stop-opacity=".35"/><stop offset="1" stop-color="#6EE7B7" stop-opacity="0"/></radialGradient>'
+        + '<radialGradient id="vEndptA"><stop offset="0" stop-color="#FFD9B0" stop-opacity=".9"/><stop offset=".45" stop-color="#E8964A" stop-opacity=".35"/><stop offset="1" stop-color="#E8964A" stop-opacity="0"/></radialGradient>'
+        + '</defs></svg>';
+      document.body.appendChild(d);
+    }
+    if (changed && window.VeeTiles) {
+      if (stopAnim) { try { stopAnim(); } catch (e) {} }
+      try { stopAnim = window.VeeTiles.initVeeTiles(root, { score: null, showNumber: false }); } catch (e) { stopAnim = null; }
+    }
+    root.querySelectorAll('[data-wt]').forEach(function (el) {
+      var key = el.getAttribute('data-wt'), to = Number(el.getAttribute('data-v')) || 0;
+      var from = key in shown ? shown[key] : to; shown[key] = to;
+      if (from === to) { el.textContent = to + '%'; return; }
+      var t0 = performance.now();
+      (function tick(t) { var p = Math.min(1, (t - t0) / 900), e = 1 - Math.pow(1 - p, 3); el.textContent = Math.round(from + (to - from) * e) + '%'; if (p < 1) requestAnimationFrame(tick); })(t0);
+    });
   }
 
   /* ---------- the editor ---------- */
@@ -166,5 +225,5 @@
   setInterval(function () { try { var r = localStorage.getItem(KEY); if (r && r !== lastRaw && !draft) { lastRaw = r; st = load(); rerender(); } } catch (e) {} }, 3000);
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', tint); else tint();
 
-  window.DashEq = { html: html, badge: badge };
+  window.DashEq = { html: html, badge: badge, art: art, after: after };
 })();
