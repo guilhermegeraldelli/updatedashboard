@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <script src="bg.js?v=9"></script>
+<script src="auth.js?v=1"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Workout logger</title>
@@ -2822,7 +2823,7 @@
     } catch(e){}
     const S = window.DASH_SUPA; if (!S) return n;
     try {
-      const H = { apikey: S.key, Authorization: 'Bearer ' + S.key, 'Content-Type': 'application/json' };
+      const H = window.PatronAuth ? await window.PatronAuth.headers(S.key) : { apikey: S.key, Authorization: 'Bearer ' + S.key, 'Content-Type': 'application/json' };
       const r = await fetch(S.url + '/rest/v1/app_state?select=data&key=eq.po-coach', { headers: H, cache: 'no-store' });
       if (!r.ok) return n;
       const rows = await r.json(); const data = rows[0] && rows[0].data;
@@ -2887,7 +2888,7 @@
   }
   async function pushWorkoutToGymCloud(w){
     const S = window.DASH_SUPA; if (!S) return false;
-    const H = { apikey: S.key, Authorization: 'Bearer ' + S.key, 'Content-Type': 'application/json' };
+    const H = window.PatronAuth ? await window.PatronAuth.headers(S.key) : { apikey: S.key, Authorization: 'Bearer ' + S.key, 'Content-Type': 'application/json' };
     const r = await fetch(S.url + '/rest/v1/app_state?select=data&key=eq.po-coach', { headers: H, cache: 'no-store' });
     if (!r.ok) return false;
     const rows = await r.json();

@@ -7,7 +7,7 @@
       ]
     },
     {
-      "source": "/(db|cloud-sync|theme|i18n[a-z-]*)\\.js",
+      "source": "/(db|auth|cloud-sync|theme|i18n[a-z-]*)\\.js",
       "headers": [
         { "key": "Cache-Control", "value": "no-store, must-revalidate" }
       ]

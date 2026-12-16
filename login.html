@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#050807" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="apple-touch-icon" href="apple-touch-icon.png" />
+<title>Sign in · dashboard</title>
+<script src="bg.js?v=9"></script>
+<script src="auth.js?v=1"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%;background:#050807;color:#E8F5EE;font-family:Inter,system-ui,sans-serif}
+  body{min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:calc(24px + env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom))}
+  .card{position:relative;z-index:2;width:100%;max-width:380px;padding:30px 26px 26px;border-radius:22px;
+    background:linear-gradient(165deg,rgba(16,26,22,.72),rgba(7,12,10,.6));border:1px solid rgba(167,243,208,.14);
+    box-shadow:0 24px 70px rgba(0,0,0,.55);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+  .eyebrow{font:600 10.5px "JetBrains Mono",monospace;letter-spacing:.2em;text-transform:uppercase;color:#6EE7B7}
+  h1{margin:8px 0 6px;font:400 40px/1.05 "Instrument Serif",Georgia,serif;letter-spacing:-.01em}
+  .sub{margin:0 0 22px;color:rgba(232,245,238,.62);font-size:14px;line-height:1.45}
+  label{display:block;margin:14px 0 6px;font:600 10.5px "JetBrains Mono",monospace;letter-spacing:.14em;text-transform:uppercase;color:rgba(232,245,238,.55)}
+  input{width:100%;padding:13px 14px;border-radius:12px;border:1px solid rgba(167,243,208,.16);background:rgba(0,0,0,.35);color:#fff;font:16px Inter,system-ui,sans-serif;outline:none}
+  input:focus{border-color:#6EE7B7;box-shadow:0 0 0 3px rgba(110,231,183,.15)}
+  .btn{width:100%;margin-top:20px;padding:14px;border:0;border-radius:12px;background:#6EE7B7;color:#04130c;font:600 15px Inter,system-ui,sans-serif;cursor:pointer}
+  .btn[disabled]{opacity:.6;cursor:default}
+  .ghost{display:block;width:100%;margin-top:12px;padding:8px;border:0;background:none;color:rgba(232,245,238,.6);font:500 13px Inter,system-ui,sans-serif;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+  .ghost:hover{color:#fff}
+  .msg{min-height:20px;margin-top:14px;font-size:13.5px;line-height:1.4;color:#FCA5A5}
+  .msg.ok{color:#A7F3D0}
+  .who{margin:0 0 18px;padding:12px 14px;border-radius:12px;background:rgba(110,231,183,.07);border:1px solid rgba(110,231,183,.2);font-size:14px}
+  .note{margin-top:18px;font-size:12px;line-height:1.45;color:rgba(232,245,238,.42)}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main class="card">
+  <div class="eyebrow" data-t="eyebrow">Dashboard</div>
+  <h1 id="title" data-t="title">Sign in</h1>
+  <p class="sub" id="sub" data-t="sub">Once per device. After that it remembers you.</p>
+
+  <div id="signedIn" hidden>
+    <div class="who"><span data-t="as">Signed in as</span> <b id="whoEmail"></b></div>
+    <button class="btn" id="goBtn" data-t="open">Open dashboard</button>
+    <button class="ghost" id="outBtn" data-t="out">Sign out of this device</button>
+  </div>
+
+  <form id="form" autocomplete="on" novalidate>
+    <label for="email" data-t="email">Email</label>
+    <input id="email" type="email" autocomplete="username" inputmode="email" required />
+    <label for="pw" data-t="pw">Password</label>
+    <input id="pw" type="password" autocomplete="current-password" minlength="6" required />
+    <button class="btn" id="submit" type="submit" data-t="go">Sign in</button>
+    <button class="ghost" id="mode" type="button" data-t="toSignup">First time? Create your account</button>
+    <div class="msg" id="msg" role="status"></div>
+    <p class="note" data-t="note">You stay signed in on this device until you sign out. On iPhone, sign in once inside the home-screen app too — it keeps its own storage.</p>
+  </form>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+(function () {
+  var PT = (function () { try { return localStorage.getItem('dash_lang') === 'pt'; } catch (e) { return false; } })();
+  var T = {
+    eyebrow: ['Dashboard', 'Dashboard'],
+    title: ['Sign in', 'Entrar'], titleUp: ['Create account', 'Criar conta'],
+    sub: ['Once per device. After that it remembers you.', 'Uma vez por aparelho. Depois ele lembra de você.'],
+    email: ['Email', 'E-mail'], pw: ['Password', 'Senha'],
+    go: ['Sign in', 'Entrar'], goUp: ['Create account', 'Criar conta'],
+    toSignup: ['First time? Create your account', 'Primeira vez? Crie sua conta'],
+    toSignin: ['Already have an account? Sign in', 'Já tem conta? Entrar'],
+    note: ['You stay signed in on this device until you sign out. On iPhone, sign in once inside the home-screen app too — it keeps its own storage.',
+           'Você continua conectado neste aparelho até sair. No iPhone, entre uma vez também dentro do app da tela de início — ele guarda os dados separados.'],
+    as: ['Signed in as', 'Conectado como'], open: ['Open dashboard', 'Abrir dashboard'], out: ['Sign out of this device', 'Sair deste aparelho'],
+    wait: ['One moment…', 'Um momento…'],
+    bad: ['Wrong email or password.', 'E-mail ou senha incorretos.'],
+    fill: ['Enter your email and a password (6+ characters).', 'Digite seu e-mail e uma senha (6+ caracteres).'],
+    confirm: ['Account created. Open the confirmation email, then sign in here.', 'Conta criada. Abra o e-mail de confirmação e depois entre aqui.'],
+    unconfirmed: ['Confirm your email first (check your inbox), then sign in.', 'Confirme seu e-mail primeiro (veja sua caixa de entrada) e depois entre.'],
+    offline: ['Can’t reach the server. Check your connection and try again.', 'Sem conexão com o servidor. Verifique a internet e tente de novo.']
+  };
+  var t = function (k) { return T[k] ? T[k][PT ? 1 : 0] : k; };
+  document.documentElement.lang = PT ? 'pt' : 'en';
+  document.querySelectorAll('[data-t]').forEach(function (el) { el.textContent = t(el.getAttribute('data-t')); });
+  document.title = t('title') + ' · dashboard';
+
+  var $ = function (id) { return document.getElementById(id); };
+  var signup = false;
+  function msg(s, ok) { $('msg').textContent = s || ''; $('msg').className = 'msg' + (ok ? ' ok' : ''); }
+  function setMode(up) {
+    signup = up;
+    $('title').textContent = t(up ? 'titleUp' : 'title');
+    $('submit').textContent = t(up ? 'goUp' : 'go');
+    $('mode').textContent = t(up ? 'toSignin' : 'toSignup');
+    $('pw').setAttribute('autocomplete', up ? 'new-password' : 'current-password');
+    msg('');
+  }
+  // only go back to a page on this site
+  function nextUrl() {
+    var n = new URLSearchParams(location.search).get('next') || '';
+    return (/^\/(?!\/)/.test(n) && !/^\/login(\.html)?/i.test(n)) ? n : 'index.html';
+  }
+  function go() { location.replace(nextUrl()); }
+
+  async function config() {
+    var u = '', k = '';
+    try { u = (localStorage.getItem('po_supabase_url') || '').trim(); k = (localStorage.getItem('po_supabase_key') || '').trim(); } catch (e) {}
+    if (u && k) return { url: u, key: k };
+    if (location.protocol.indexOf('http') !== 0) return null;
+    try { var c = await (await fetch('/api/config', { cache: 'no-store' })).json(); if (c && c.url && c.key) return { url: c.url.trim(), key: c.key.trim() }; } catch (e) {}
+    return null;
+  }
+
+  var sb = null;
+  (async function init() {
+    var cfg = await config();
+    if (!cfg) {
+      // this deploy has no cloud: nothing to sign in to, the dashboard stays on this device
+      try { localStorage.setItem(PatronAuth.OFF_KEY, '1'); } catch (e) {}
+      go(); return;
+    }
+    if (!window.supabase) { msg(t('offline')); return; }   // library didn't load (offline): try again later
+    try { localStorage.removeItem(PatronAuth.OFF_KEY); } catch (e) {}
+    sb = PatronAuth.client(cfg.url, cfg.key);
+    var r = await sb.auth.getSession().catch(function () { return null; });
+    var s = r && r.data && r.data.session;
+    if (s) {
+      $('form').hidden = true; $('signedIn').hidden = false;
+      $('whoEmail').textContent = (s.user && s.user.email) || '';
+      if (new URLSearchParams(location.search).get('next')) go();
+    }
+  })();
+
+  $('mode').addEventListener('click', function () { setMode(!signup); });
+  $('goBtn').addEventListener('click', go);
+  $('outBtn').addEventListener('click', async function () {
+    try { if (sb) await sb.auth.signOut(); } catch (e) {}
+    try { localStorage.removeItem(PatronAuth.STORAGE_KEY); } catch (e) {}
+    location.replace('login.html');
+  });
+
+  $('form').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    var email = $('email').value.trim(), pw = $('pw').value;
+    if (!email || pw.length < 6) { msg(t('fill')); return; }
+    if (!sb) { msg(t('offline')); return; }
+    $('submit').disabled = true; msg(t('wait'), true);
+    try {
+      if (signup) {
+        var up = await sb.auth.signUp({ email: email, password: pw, options: { emailRedirectTo: location.origin + '/login.html' } });
+        if (up.error) { msg(up.error.message); return; }
+        if (up.data && up.data.session) { go(); return; }
+        setMode(false); msg(t('confirm'), true); return;
+      }
+      var r = await sb.auth.signInWithPassword({ email: email, password: pw });
+      if (r.error) {
+        var m = String(r.error.message || '');
+        msg(/confirm/i.test(m) ? t('unconfirmed') : /invalid/i.test(m) ? t('bad') : (r.error.status ? m : t('offline')));
+        return;
+      }
+      go();
+    } catch (err) { msg(t('offline')); }
+    finally { $('submit').disabled = false; }
+  });
+})();
+</script>
+</body>
+</html>

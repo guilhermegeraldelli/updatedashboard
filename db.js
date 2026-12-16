@@ -41,7 +41,8 @@ window.PatronDB = (function () {
 
   function _connect(u, k) {
     ready = !!(u && k && window.supabase && u.indexOf('PASTE-') !== 0);
-    sb = ready ? window.supabase.createClient(u, k) : null;
+    // the shared signed-in client (auth.js), so the database sees who you are
+    sb = ready ? ((window.PatronAuth && window.PatronAuth.client(u, k)) || window.supabase.createClient(u, k)) : null;
   }
   _connect(URL, KEY);
 
@@ -60,6 +61,7 @@ window.PatronDB = (function () {
       || k.indexOf('po_supabase') === 0
       || k === TS_KEY || k === PH_KEY || k === BASE_KEY
       || k === 'patron_theme'                   // theme is a per-device preference
+      || k === 'patron-auth' || k === 'patron_auth_off' || k.indexOf('sb-') === 0   // sign-in session: per device, never synced
       || k === 'dash_fx_v1'                     // exchange-rate cache, per device
       || k === 'finance_fx_v1' || k === 'finance_cdi_v1'  // finance rate + CDI caches, per device
       || k === 'peak_schedule_v1'               // schedule is regenerated from the file (seed) — never sync stale tasks

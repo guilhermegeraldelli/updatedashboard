@@ -16,7 +16,10 @@
   const SUPABASE_KEY = 'sb_publishable_H003gYfz8lKkZnsSNQqteg_unKBlEY7';
   window.DASH_SUPA = { url: SUPABASE_URL, key: SUPABASE_KEY };   // for pages that update another app's row (Logger rename -> Gym)
   const REST = SUPABASE_URL + '/rest/v1/app_state';
-  const HEADERS = { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json' };
+  // the signed-in user's token (auth.js) so the database rules let us in
+  if (window.PatronAuth) window.PatronAuth.client(SUPABASE_URL, SUPABASE_KEY);
+  const hdr = (extra) => window.PatronAuth ? window.PatronAuth.headers(SUPABASE_KEY, extra) : Promise.resolve(Object.assign({ apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json' }, extra || {}));
+  const hdrNow = (extra) => window.PatronAuth ? window.PatronAuth.headersNow(SUPABASE_KEY, extra) : Object.assign({ apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json' }, extra || {});
 
   // Which localStorage keys belong to which row. Device-only settings
   // (language, open tab) are deliberately left out.
@@ -116,7 +119,7 @@
   }
 
   async function pull(g) {
-    const r = await fetch(REST + '?select=data&key=eq.' + g, { headers: HEADERS, cache: 'no-store' });
+    const r = await fetch(REST + '?select=data&key=eq.' + g, { headers: await hdr(), cache: 'no-store' });
     if (!r.ok) throw new Error('pull ' + r.status);
     const rows = await r.json();
     return rows[0] && rows[0].data;
@@ -130,11 +133,13 @@
     const json = canon(data);
     if (json === s.last) return;
     s.last = json;
-    fetch(REST + '?on_conflict=key', {
-      method: 'POST', keepalive: !!keepalive,
-      headers: Object.assign({ Prefer: 'resolution=merge-duplicates' }, HEADERS),
+    const send = (headers) => fetch(REST + '?on_conflict=key', {
+      method: 'POST', keepalive: !!keepalive, headers,
       body: JSON.stringify({ key: g, data: data, updated_at: new Date().toISOString() }),
-    }).then(r => { if (!r.ok) s.last = null; }).catch(() => { s.last = null; })
+    });
+    // leaving the page: no time to renew the token, send the current one
+    (keepalive ? send(hdrNow({ Prefer: 'resolution=merge-duplicates' })) : hdr({ Prefer: 'resolution=merge-duplicates' }).then(send))
+      .then(r => { if (!r.ok) s.last = null; }).catch(() => { s.last = null; })
       .finally(() => { s.inflight--; });
     s.inflight++;
   }
@@ -169,7 +174,7 @@
   // Live updates from other devices (loads the Supabase client if the
   // page doesn't already have it).
   function subscribe() {
-    const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    const client = (window.PatronAuth && window.PatronAuth.client(SUPABASE_URL, SUPABASE_KEY)) || window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     for (const g in GROUPS) {
       client.channel('dash_sync_' + g)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'app_state', filter: 'key=eq.' + g }, (p) => {
