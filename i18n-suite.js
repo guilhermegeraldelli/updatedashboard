@@ -23,8 +23,8 @@
     'One sec': 'Um segundo', 'On it': 'Já vou', 'Reading your': 'Lendo seu', 'whole day': 'dia inteiro', 'across the dashboard.': 'em todo o painel.',
     'Finding the': 'Encontrando a', 'one move': 'única ação', 'that matters most right now.': 'que mais importa agora.',
     'Keeping it honest and something you can': 'Sendo sincera e com algo que você consegue', 'do today': 'fazer hoje',
-    "Hmm, I couldn't reach my brain just now — tap 🔑 API KEY at the top of the Nova page and paste your OpenRouter key.":
-      'Hmm, não consegui pensar agora — toque em 🔑 CHAVE DE API no topo da página da Nova e cole sua chave do OpenRouter.',
+    "Hmm, I couldn't reach my brain just now — check your connection and try again.":
+      'Hmm, não consegui pensar agora — verifique sua conexão e tente de novo.',
     // Nova Studio loader sample
     'Warming up': 'Aquecendo', 'Reading your day': 'Lendo seu dia', 'Almost there': 'Quase lá', 'Brewing your': 'Preparando seu',
     'morning plan': 'plano da manhã', 'Lining up your': 'Organizando seus', 'energy peaks': 'picos de energia', 'Tucking in a': 'Encaixando um',

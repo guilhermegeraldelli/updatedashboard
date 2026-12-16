@@ -257,7 +257,7 @@ body {
       body: JSON.stringify(req),
     });
     const json = await res.json();
-    if (json.error || !json.content) return "Hmm, I couldn't reach my brain just now" + (json.error ? " (" + json.error + ")" : "") + " — tap 🔑 API KEY at the top of the Nova page and check your OpenRouter key.";
+    if (json.error || !json.content) return "Hmm, I couldn't reach my brain just now" + (json.error ? " (" + json.error + ")" : "") + ".";
     return json.content[0].text;
   }
 
@@ -344,7 +344,7 @@ body {
     // wait for the real answer from the mentor, then swap the loader for it
     let replyText;
     try { replyText = await askNova(text); }
-    catch (e) { replyText = "Hmm, I couldn't reach my brain just now — tap 🔑 API KEY at the top of the Nova page and paste your OpenRouter key."; }
+    catch (e) { replyText = "Hmm, I couldn't reach my brain just now — check your connection and try again."; }
 
     loader.stop();
     loader.el.innerHTML = '<div class="bubble"><span class="tagchip">Nova</span>' + revealMarkup(highlightReply(replyText)) + '</div>';
