@@ -105,7 +105,7 @@ module.exports = async (req, res) => {
   // A key saved with the 🔑 API KEY button on the Nova page wins over the Vercel settings.
   let saved = '';
   try { saved = (await require('./_novakey').getSavedKey() || '').trim(); } catch (e) { saved = ''; }
-  const gKey = saved.startsWith('AIza') ? saved : (process.env.GEMINI_API_KEY || '').trim();
+  const gKey = saved && !saved.startsWith('sk-') ? saved : (process.env.GEMINI_API_KEY || '').trim();
   const aKey = saved.startsWith('sk-ant-') ? saved : (process.env.ANTHROPIC_API_KEY || '').trim();
   if (!gKey && !aKey) { res.statusCode = 500; res.end(JSON.stringify({ error: 'Nova has no AI key yet — tap 🔑 API KEY on the Nova page and paste a free Gemini key' })); return; }
 
