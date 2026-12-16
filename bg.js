@@ -50,6 +50,53 @@
   (document.head || document.documentElement).appendChild(st);
   if (framed) return;
 
+  // Your background from the Home page's Customise panel ('dash_chrome_v1',
+  // written by home-edit.js): the night-sky world in a colour of your choice,
+  // with or without mountains / particles, a gradient, or a solid colour.
+  // Nothing saved = the default look above, unchanged.
+  var RGB = '167,243,208';
+  var recolor = null;
+  function hex(v, d) { return /^#[0-9a-f]{6}$/i.test(String(v || '')) ? String(v) : d; }
+  function bgCss(b) {
+    if (!b || typeof b !== 'object') return '';
+    var off = '.bg-atmos svg,.bg-snow{display:none!important}';
+    if (b.mode === 'gradient') return '.bg-atmos{background:linear-gradient(' + (Number(b.angle) || 160) + 'deg,' + hex(b.c1, '#0b1f17') + ',' + hex(b.c2, '#040608') + ')!important}' + off;
+    if (b.mode === 'solid') return '.bg-atmos{background:' + hex(b.color, '#000000') + '!important}' + off;
+    var css = '', a = hex(b.accent, '#6EE7B7');
+    if (a.toLowerCase() !== '#6ee7b7') {
+      var n = parseInt(a.slice(1), 16), r = (n >> 16) & 255, g = (n >> 8) & 255, bl = n & 255;
+      var c = r + ',' + g + ',' + bl;
+      css += '.bg-atmos{background:radial-gradient(ellipse 34% 36% at 50% 41%,rgba(' + c + ',.26),rgba(' + c + ',.10) 55%,transparent 100%),'
+        + 'linear-gradient(180deg,#040506 0%,#050607 30%,color-mix(in srgb,' + a + ' 9%,#06090a) 58%,color-mix(in srgb,' + a + ' 11%,#07090a) 66%,#06080a 76%,#050708 100%)!important}'
+        + '.bg-atmos svg path:first-child{fill:color-mix(in srgb,' + a + ' 12%,#090d0f)}'
+        + '.bg-atmos svg path:last-child{fill:color-mix(in srgb,' + a + ' 7%,#06090a)}';
+    }
+    if (b.mountains === false) css += '.bg-atmos svg{display:none!important}';
+    if (b.particles === false) css += '.bg-snow{display:none!important}';
+    return css;
+  }
+  function particleRgb(b) {
+    var a = b && b.mode === 'world' ? hex(b.accent, '') : '';
+    if (!a || a.toLowerCase() === '#6ee7b7') return '167,243,208';
+    var n = parseInt(a.slice(1), 16);
+    // the accent, lifted 40% toward white, like mint's own particles
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(function (v) { return Math.round(v + (255 - v) * 0.4); }).join(',');
+  }
+  var chromeSt = document.createElement('style'); chromeSt.id = 'dash-chrome-bg';
+  (document.head || document.documentElement).appendChild(chromeSt);
+  function applyBg(b) {
+    chromeSt.textContent = bgCss(b);
+    var rgb = particleRgb(b);
+    if (rgb !== RGB) { RGB = rgb; if (recolor) recolor(); }
+  }
+  try { var saved = JSON.parse(localStorage.getItem('dash_chrome_v1') || 'null'); applyBg(saved && saved.background); } catch (e) {}
+  window.DashBg = { apply: applyBg };
+  // another tab or a sync from your other device changed it
+  addEventListener('storage', function (e) {
+    if (e.key !== 'dash_chrome_v1') return;
+    try { var c = JSON.parse(e.newValue || 'null'); applyBg(c && c.background); } catch (er) { applyBg(null); }
+  });
+
   // iPhone home-screen app: the status bar is see-through, so content scrolled
   // up shows under the clock and battery. A blurred strip covers that area
   // (its height is the safe-area inset, so it is 0 and invisible elsewhere).
@@ -83,7 +130,6 @@
   function safeInit() { safeTop(); addEventListener('resize', safeTop); addEventListener('orientationchange', function () { setTimeout(safeTop, 300); }); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', safeInit); else safeInit();
 
-  var RGB = '167,243,208';
   function mount() {
     if (document.querySelector('.bg-atmos')) return;
     var atmos = document.createElement('div'); atmos.className = 'bg-atmos'; atmos.setAttribute('aria-hidden', 'true'); atmos.innerHTML = RIDGES;
@@ -103,8 +149,9 @@
     }
     function mk() {
       var r = Math.random() * 1.4 + 0.4, o = Math.random() * 0.4 + 0.1;
-      return { x: Math.random() * W, y: Math.random() * H, r: r, s: Math.random() * 0.3 + 0.06, d: Math.random() * 0.3 - 0.15, img: sprite(r, o), half: r + 1 };
+      return { x: Math.random() * W, y: Math.random() * H, r: r, o: o, s: Math.random() * 0.3 + 0.06, d: Math.random() * 0.3 - 0.15, img: sprite(r, o), half: r + 1 };
     }
+    recolor = function () { if (parts) { parts.forEach(function (p) { p.img = sprite(p.r, p.o); }); draw(); } };
     function size() {
       W = innerWidth; H = innerHeight;
       cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + 'px'; cv.style.height = H + 'px';

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<script src="bg.js?v=9"></script>
+<script src="bg.js?v=10"></script>
 <script src="auth.js?v=1"></script>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -33,6 +33,7 @@ img{max-width:100%;height:auto}
 <script src="icons.js?v=1"></script>
 <script src="vee-tiles.js?v=1"></script>
 <script src="equation.js?v=3"></script>
+<script src="home-edit.js?v=1"></script>
 <style>
 /* ============================================================
  * Liam — the main dashboard. Bento hub linking every app
@@ -698,11 +699,17 @@ const ui = { modalOpen: false, draftSource: 'manual', profileOpen: false, profil
  * ============================================================ */
 function headerHtml(){
   const name = firstName();
-  const greeting = name ? 'Welcome back, ' + esc(name) : 'Your dashboard · everything in one place';
+  const autoGreeting = name ? 'Welcome back, ' + name : 'Your dashboard · everything in one place';
+  // greeting line, name size, date and crystal from the Customise panel (home-edit.js)
+  const DH = window.DashHome;
+  const greeting = esc(DH ? DH.greet(autoGreeting, name) : autoGreeting);
+  const dateLine = DH ? DH.dateText() : '';
+  const scale = DH ? DH.titleScale() : 1;
+  const gemSlot = !DH || DH.showGem() ? '<div class="hdrGem" id="hdrGemSlot" aria-hidden="true"></div>' : '';
   const chip = profile
     ? '<button type="button" class="profileChip" data-action="open-profile" title="Edit your profile"><span class="profileAvatar">' + esc((name || '·').charAt(0).toUpperCase()) + '</span>' + esc(name || 'Profile') + '</button>'
     : '<button type="button" class="profileChip profileChipNew" data-action="open-profile">Set up profile</button>';
-  return '<header class="header"><div class="hdrLeft"><div class="hdrGem" id="hdrGemSlot" aria-hidden="true"></div><div><h1 class="title">' + esc(brandName()) + '</h1><p class="subtitle">' + greeting + '</p></div></div>'
+  return '<header class="header"><div class="hdrLeft">' + gemSlot + '<div><h1 class="title"' + (scale !== 1 ? ' style="font-size:calc(var(--text-3xl) * ' + scale + ')"' : '') + '>' + esc(brandName()) + '</h1><p class="subtitle">' + greeting + '</p>' + (dateLine ? '<p class="hdrDate">' + esc(dateLine) + '</p>' : '') + '</div></div>'
     + '<div class="headerControls">' + themeSegHtml() + chip
     + '<button type="button" class="gearBtn" data-action="open-profile" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>'
     + '<a class="gearBtn" href="login.html" title="Account · sign out" aria-label="Account"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></a>'
@@ -924,10 +931,16 @@ function render(){
   const eq = window.DashEq ? window.DashEq.html() : '';
   const top = headerHtml() + eq + tickerHtml() + remindersHtml();
   const vit = vitalsTileHtml();
-  const bento = '<div class="bento">' + (window.DashEq ? vit.replace('<section class="vitals">', '<section class="vitals">' + window.DashEq.badge('vitals')) : vit) + APPS.map(cardHtml).join('') + '</div>';
+  const vitHtml = window.DashEq ? vit.replace('<section class="vitals">', '<section class="vitals">' + window.DashEq.badge('vitals')) : vit;
+  // your order, sizes and hidden tiles (the Edit pill above the tiles: home-edit.js)
+  const tiles = [{ id: 'vitals', name: 'Today’s vitals', html: vitHtml, wide: true, resizable: false }]
+    .concat(APPS.map((a, i) => ({ id: a.file, name: a.name, html: cardHtml(a, i), wide: !!a.wide })));
+  const DH = window.DashHome;
+  const bento = (DH ? DH.barHtml() : '') + '<div class="bento">' + (DH ? DH.arrange(tiles) : tiles.map(t => t.html).join('')) + '</div>';
   const oldBento = app.querySelector(':scope > .bento');
   if (lastRender && lastRender.top === top && lastRender.bento === bento && oldBento) { /* nothing changed */ }
   else if (lastRender && lastRender.top === top && oldBento) {
+    const oldBar = app.querySelector(':scope > .dhBar'); if (oldBar) oldBar.remove();
     const t = document.createElement('template'); t.innerHTML = bento; oldBento.replaceWith(t.content);
   } else {
     app.innerHTML = top + bento;
