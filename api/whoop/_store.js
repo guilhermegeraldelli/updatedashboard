@@ -15,7 +15,10 @@
 const crypto = require('crypto');
 
 const SUPA_URL = 'https://bkgboyaqkylmxeileceu.supabase.co';
-const SUPA_KEY = 'sb_publishable_H003gYfz8lKkZnsSNQqteg_unKBlEY7';
+// Server-only: the Supabase SECRET key (Vercel env SUPABASE_SERVICE_ROLE_KEY) so these
+// rows work while the database is locked to the signed-in owner; the public key
+// is only a fallback for deploys that never set it.
+const SUPA_KEY = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim() || 'sb_publishable_H003gYfz8lKkZnsSNQqteg_unKBlEY7';
 const REST = SUPA_URL + '/rest/v1/app_state';
 const HEADERS = { apikey: SUPA_KEY, Authorization: 'Bearer ' + SUPA_KEY, 'Content-Type': 'application/json' };
 const ROW = 'whoop-conn';

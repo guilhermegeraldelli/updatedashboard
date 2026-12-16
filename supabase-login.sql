@@ -30,12 +30,12 @@ drop policy if exists "app_state server rows" on app_state;
 create policy "app_state owner" on app_state for all to authenticated
   using (public.is_owner()) with check (public.is_owner());
 
--- The site's own server functions use the public key for three rows of their
--- own: the WHOOP connection and the Nova key (both encrypted on the server)
--- and the Apple Health drop-box the iPhone Shortcut posts to.
-create policy "app_state server rows" on app_state for all to anon
-  using (key in ('whoop-conn', 'nova-key', 'apple-health'))
-  with check (key in ('whoop-conn', 'nova-key', 'apple-health'));
+-- The site's own server functions (WHOOP connection, Nova key, Apple Health)
+-- use the SECRET key from the Vercel env var SUPABASE_SERVICE_ROLE_KEY
+-- (Supabase → Project Settings → API Keys → Secret key), which bypasses these
+-- rules. So the public key gets no access to the table at all.
+revoke all on table app_state from anon;
+grant select, insert, update, delete on table app_state to authenticated;
 
 -- 3) progress photos: only the owner can list / upload / delete
 --    (a photo still opens by its link: the bucket is public so <img> tags can

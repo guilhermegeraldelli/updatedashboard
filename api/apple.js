@@ -11,7 +11,10 @@
 // Shortcut's URL (?token=…) so only you can write.
 
 const SB_URL = (process.env.SUPABASE_URL || '').trim();
-const SB_KEY = (process.env.SUPABASE_ANON_KEY || '').trim();
+// Server-only: the Supabase SECRET key (Vercel env SUPABASE_SERVICE_ROLE_KEY) so these
+// rows work while the database is locked to the signed-in owner; the public key
+// is only a fallback for deploys that never set it.
+const SB_KEY = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim() || (process.env.SUPABASE_ANON_KEY || '').trim();
 const TOKEN  = (process.env.APPLE_SYNC_TOKEN || '').trim();
 const ROW = 'apple-health';
 
