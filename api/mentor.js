@@ -102,9 +102,12 @@ module.exports = async (req, res) => {
   if (typeof body === 'string') { try { body = JSON.parse(body); } catch { body = {}; } }
   if (!body || typeof body !== 'object') body = {};
 
-  const gKey = (process.env.GEMINI_API_KEY || '').trim();
-  const aKey = (process.env.ANTHROPIC_API_KEY || '').trim();
-  if (!gKey && !aKey) { res.statusCode = 500; res.end(JSON.stringify({ error: 'Nova has no AI key yet — add GEMINI_API_KEY (free) in Vercel' })); return; }
+  // A key saved with the 🔑 API KEY button on the Nova page wins over the Vercel settings.
+  let saved = '';
+  try { saved = (await require('./_novakey').getSavedKey() || '').trim(); } catch (e) { saved = ''; }
+  const gKey = saved.startsWith('AIza') ? saved : (process.env.GEMINI_API_KEY || '').trim();
+  const aKey = saved.startsWith('sk-ant-') ? saved : (process.env.ANTHROPIC_API_KEY || '').trim();
+  if (!gKey && !aKey) { res.statusCode = 500; res.end(JSON.stringify({ error: 'Nova has no AI key yet — tap 🔑 API KEY on the Nova page and paste a free Gemini key' })); return; }
 
   try {
     const { status, out } = gKey ? await gemini(gKey, body) : await claude(aKey, body);

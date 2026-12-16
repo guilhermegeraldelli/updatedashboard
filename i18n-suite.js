@@ -46,8 +46,8 @@
     'Fitbit connection didn’t complete. Check your FITBIT_CLIENT_ID / SECRET and the registered redirect URL (see FITBIT_SETUP.md), then try again.':
       'A conexão com o Fitbit não foi concluída. Confira o FITBIT_CLIENT_ID / SECRET e a URL de redirecionamento cadastrada (veja FITBIT_SETUP.md) e tente de novo.',
     // group page: API key bar
-    'Saved securely and shared with all your devices (PC and phone). Get one at': 'Salva com segurança e compartilhada com todos os seus aparelhos (PC e celular). Crie uma em',
-    '🔑 KEY ✓': '🔑 CHAVE ✓', '🔑 API KEY': '🔑 CHAVE DE API', 'paste your OpenRouter key (sk-or-v1-…)': 'cole sua chave do OpenRouter (sk-or-v1-…)',
+    'Saved securely and shared with all your devices (PC and phone). Get a free one at': 'Salva com segurança e compartilhada com todos os seus aparelhos (PC e celular). Crie uma grátis em',
+    '🔑 KEY ✓': '🔑 CHAVE ✓', '🔑 API KEY': '🔑 CHAVE DE API', 'paste your Gemini key (AIza…)': 'cole sua chave do Gemini (AIza…)',
     '✓ Key saved for all your devices.': '✓ Chave salva para todos os seus aparelhos.', 'Key removed from all devices.': 'Chave removida de todos os aparelhos.',
 
     /* ---------- fitness band / whoop / recovery ---------- */
