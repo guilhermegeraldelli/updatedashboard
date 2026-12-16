@@ -54,15 +54,16 @@ async function askGemini(key, body, model) {
 }
 
 async function gemini(key, body) {
-  let r, data, used;
+  let r, data, used; const tried = [];
   for (const m of GEMINI_CHAIN) {
     used = m;
     ({ r, data } = await askGemini(key, body, m));
+    if (!r.ok) tried.push(m + ' ' + r.status + (data.error && data.error.message === 'timed out' ? ' (slow)' : ''));
     if (r.ok || !RETRY[r.status]) break;          // answered, or a problem another model won't fix
   }
   if (!r.ok) {
     const msg = (data.error && data.error.message) || 'Gemini error ' + r.status;
-    return { status: r.status, out: { error: r.status === 429 ? 'Free daily limit reached — try again later' : r.status === 503 ? 'The free AI is busy right now — try again in a minute' : msg } };
+    return { status: r.status, out: { error: r.status === 429 ? 'Free daily limit reached — try again later' : r.status === 503 ? 'The free AI is busy right now — try again in a minute' : msg, tried: tried.join(', ') } };
   }
   if (data.promptFeedback && data.promptFeedback.blockReason) return { status: 200, out: reply("I can't help with that one — try asking another way.", used) };
   const cand = (data.candidates || [])[0] || {};
