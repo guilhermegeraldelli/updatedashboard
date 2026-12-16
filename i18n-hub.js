@@ -12,7 +12,7 @@
 
       // goal equation
       'Your equation · y': 'Sua equação · y', 'Every tile is an input · y = Σ w·x': 'Cada bloco é uma entrada · y = Σ w·x', '★ Main goal · y': '★ Meta principal · y',
-      'Set your main goal and weigh how much each tile moves it. Every tile below becomes an input.': 'Defina sua meta principal e quanto cada bloco a move. Cada bloco abaixo vira uma entrada.',
+      'Set your main goal and weigh how much each tile moves it. Every tile above becomes an input.': 'Defina sua meta principal e quanto cada bloco a move. Cada bloco acima vira uma entrada.',
       'Your equation': 'Sua equação', 'What is all of this for?': 'Pra que serve tudo isso?',
       'Set your main goal and weigh how much each tile moves it. Your board then shows what matters most for it.': 'Defina sua meta principal e quanto cada bloco a move. O painel passa a mostrar o que mais importa pra ela.',
       'Set your main goal': 'Definir meta principal', 'Main goal · y': 'Meta principal · y', 'Goal · y': 'Meta · y', '+ goal': '+ meta', 'Add a goal': 'Adicionar meta',
@@ -98,6 +98,7 @@
       // edit mode + Customise panel (home-edit.js)
       'Customise': 'Personalizar', 'Edit': 'Editar', 'Done': 'Pronto', 'Reset layout': 'Restaurar layout',
       'Drag to move · ⤢ size · ✕ hide': 'Arraste para mover · ⤢ tamanho · ✕ ocultar',
+      'Vitals': 'Sinais', 'sleep': 'sono', 'Your AI mentor': 'Seu mentor de IA', 'Greeting size': 'Tamanho da saudação',
       'Hide': 'Ocultar', 'Make wide': 'Deixar largo', 'Make narrow': 'Deixar estreito',
       'Put every tile back in its original place and size, and show the hidden ones?': 'Voltar todos os blocos ao lugar e tamanho originais e mostrar os ocultos?',
       'Background': 'Fundo', 'World': 'Mundo', 'Gradient': 'Degradê', 'Solid': 'Sólido', 'Mountains': 'Montanhas', 'Particles': 'Partículas',
@@ -118,6 +119,7 @@
       [/^Good afternoon, (.+)$/, (m) => 'Boa tarde, ' + m[1]],
       [/^Good evening, (.+)$/, (m) => 'Boa noite, ' + m[1]],
       [/^Hide (.+)$/, (m) => 'Ocultar ' + m[1]],
+      [/^Size: (.+)$/, (m) => 'Tamanho: ' + m[1]],
       [/^updated (\d+)m ago$/, (m) => 'atualizado há ' + m[1] + ' min'],
       [/^updated (\d+)h ago$/, (m) => 'atualizado há ' + m[1] + ' h'],
       [/^updated just now$/, () => 'atualizado agora mesmo'],

@@ -32,8 +32,9 @@ img{max-width:100%;height:auto}
 <script>try{document.documentElement.setAttribute("data-theme",localStorage.getItem("patron_theme")||"nocturne");}catch(e){document.documentElement.setAttribute("data-theme","nocturne");}</script>
 <script src="icons.js?v=1"></script>
 <script src="vee-tiles.js?v=1"></script>
-<script src="equation.js?v=3"></script>
-<script src="home-edit.js?v=1"></script>
+<script src="equation.js?v=4"></script>
+<script src="vitality-grid.js?v=1"></script>
+<script src="home-edit.js?v=2"></script>
 <style>
 /* ============================================================
  * Liam — the main dashboard. Bento hub linking every app
@@ -699,17 +700,18 @@ const ui = { modalOpen: false, draftSource: 'manual', profileOpen: false, profil
  * ============================================================ */
 function headerHtml(){
   const name = firstName();
-  const autoGreeting = name ? 'Welcome back, ' + name : 'Your dashboard · everything in one place';
-  // greeting line, name size, date and crystal from the Customise panel (home-edit.js)
+  // "Good afternoon, Name" + the date, as in the Vitality base; wording, size,
+  // date and crystal come from the Customise panel (home-edit.js)
   const DH = window.DashHome;
-  const greeting = esc(DH ? DH.greet(autoGreeting, name) : autoGreeting);
+  const gr = DH ? DH.greet(name) : { word: 'Welcome back', name: name };
+  const greeting = esc(gr.word) + (gr.name ? ', <span class="vName">' + esc(gr.name) + '</span>' : '');
   const dateLine = DH ? DH.dateText() : '';
   const scale = DH ? DH.titleScale() : 1;
   const gemSlot = !DH || DH.showGem() ? '<div class="hdrGem" id="hdrGemSlot" aria-hidden="true"></div>' : '';
   const chip = profile
     ? '<button type="button" class="profileChip" data-action="open-profile" title="Edit your profile"><span class="profileAvatar">' + esc((name || '·').charAt(0).toUpperCase()) + '</span>' + esc(name || 'Profile') + '</button>'
     : '<button type="button" class="profileChip profileChipNew" data-action="open-profile">Set up profile</button>';
-  return '<header class="header"><div class="hdrLeft">' + gemSlot + '<div><h1 class="title"' + (scale !== 1 ? ' style="font-size:calc(var(--text-3xl) * ' + scale + ')"' : '') + '>' + esc(brandName()) + '</h1><p class="subtitle">' + greeting + '</p>' + (dateLine ? '<p class="hdrDate">' + esc(dateLine) + '</p>' : '') + '</div></div>'
+  return '<header class="header"><div class="hdrLeft vHead">' + gemSlot + '<div><h1 class="title vGreet" style="--greet-scale:' + scale + '">' + greeting + '</h1>' + (dateLine ? '<p class="vDate">' + esc(dateLine) + '</p>' : '') + '</div></div>'
     + '<div class="headerControls">' + themeSegHtml() + chip
     + '<button type="button" class="gearBtn" data-action="open-profile" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>'
     + '<a class="gearBtn" href="login.html" title="Account · sign out" aria-label="Account"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></a>'
@@ -924,26 +926,63 @@ function remindersHtml(){
 // load). Rebuilding everything replayed the tiles' entrance animation and reset
 // the live strip, so: skip a render that changes nothing, swap only the tile grid
 // when only it changed, and play the entrance animation once per visit.
+/* The Home tiles, in the Vitality base layout. Each of your panels takes the
+   base slot that fits it (dense packing reproduces the base board):
+     Training → TRAIN (hero 3x1) · Health → FUEL (tall) · Today's vitals → VITALS (1x1)
+     Nova → the V centre (2x2) · Creator → BRAND (tall) · Peak → PEAK (tall)
+     Finance → FINANCE (2x1) · Goals → a full-width band at the foot */
+const HOME_SLOTS = [
+  { id: 'gym.html',     slot: 'train',   index: '01', size: 'hero' },
+  { id: 'fitband.html', slot: 'fuel',    index: '02', size: 'tall' },
+  { id: 'vitals',       slot: 'vitals',  index: '04', size: 's' },
+  { id: 'mentor.html',  slot: 'vee',     index: '06', size: 'big' },
+  { id: 'creator.html', slot: 'brand',   index: '05', size: 'tall' },
+  { id: 'peak.html',    slot: 'peak',    index: '03', size: 'tall' },
+  { id: 'finance.html', slot: 'finance', index: '07', size: 'm' },
+  { id: 'goals.html',   slot: 'goals',   index: '08', size: 'band' },
+];
+function homeTiles(){
+  const G = window.DashGrid, badge = (k) => window.DashEq ? window.DashEq.badge(k) : '';
+  // any panel added to APPS later and not placed above still shows (1x1, at the end)
+  const placed = HOME_SLOTS.map(s => s.id);
+  const extra = APPS.filter(a => placed.indexOf(a.file) < 0).map((a, i) => ({ id: a.file, slot: 'goals', index: String(9 + i).padStart(2, '0'), size: 's' }));
+  return HOME_SLOTS.concat(extra).map(s => {
+    if (s.id === 'vitals') {
+      const h = health;
+      const stat = h && h.sleepHours != null ? { value: formatHM(h.sleepHours), unit: 'sleep' } : null;
+      return { id: 'vitals', name: 'Vitals', size: s.size,
+        html: G.tile({ slot: 'vitals', index: s.index, label: 'Vitals', action: 'open-vitals', stat, badge: badge('vitals') }) };
+    }
+    const a = APPS.filter(x => x.file === s.id)[0]; if (!a) return null;
+    const files = a.links ? a.links.map(l => l.file) : [a.file];
+    let st = null; for (const f of files){ st = statFor(f); if (st) break; }
+    return { id: a.file, name: a.name, size: s.size,
+      html: G.tile({ slot: s.slot, index: s.index, label: a.name, href: a.group ? 'group.html?g=' + a.group : a.file,
+        kicker: 'Your AI mentor', stat: st ? { value: st.value, unit: st.label } : null, badge: badge(a.file) }) };
+  }).filter(Boolean);
+}
+
 let lastRender = null;
 function render(){
   try { const bn = brandName(); document.title = (bn === 'Dashboard' ? 'Dashboard' : bn + ' · dashboard'); } catch(e){}
   const app = document.getElementById('app');
   const eq = window.DashEq ? window.DashEq.html() : '';
-  const top = headerHtml() + eq + tickerHtml() + remindersHtml();
-  const vit = vitalsTileHtml();
-  const vitHtml = window.DashEq ? vit.replace('<section class="vitals">', '<section class="vitals">' + window.DashEq.badge('vitals')) : vit;
-  // your order, sizes and hidden tiles (the Edit pill above the tiles: home-edit.js)
-  const tiles = [{ id: 'vitals', name: 'Today’s vitals', html: vitHtml, wide: true, resizable: false }]
-    .concat(APPS.map((a, i) => ({ id: a.file, name: a.name, html: cardHtml(a, i), wide: !!a.wide })));
+  // The page: header, then the Vitality tile grid (right under the greeting, as in
+  // the base), then today's reminders, your goal equation and the live strip.
+  const head = headerHtml();
+  const rest = remindersHtml() + eq + tickerHtml();
+  const top = head + '\u0000' + rest;
   const DH = window.DashHome;
-  const bento = (DH ? DH.barHtml() : '') + '<div class="bento">' + (DH ? DH.arrange(tiles) : tiles.map(t => t.html).join('')) + '</div>';
-  const oldBento = app.querySelector(':scope > .bento');
+  const tiles = homeTiles();
+  // your order, sizes and hidden tiles (the Edit pill above the tiles: home-edit.js)
+  const bento = (DH ? DH.barHtml() : '') + '<div class="vgrid">' + (DH ? DH.arrange(tiles) : tiles.map(t => t.html).join('')) + '</div>';
+  const oldBento = app.querySelector(':scope > .vgrid');
   if (lastRender && lastRender.top === top && lastRender.bento === bento && oldBento) { /* nothing changed */ }
   else if (lastRender && lastRender.top === top && oldBento) {
     const oldBar = app.querySelector(':scope > .dhBar'); if (oldBar) oldBar.remove();
     const t = document.createElement('template'); t.innerHTML = bento; oldBento.replaceWith(t.content);
   } else {
-    app.innerHTML = top + bento;
+    app.innerHTML = head + bento + rest;
   }
   if (!lastRender) setTimeout(() => document.documentElement.classList.add('intro-done'), 1600);
   const changed = !lastRender || lastRender.top !== top || lastRender.bento !== bento;

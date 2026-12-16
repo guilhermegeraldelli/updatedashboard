@@ -5,7 +5,7 @@
  * Edit mode (the Edit pill above the tiles):
  *   - tiles wobble like an iPhone home screen; drag one to move it
  *     (mouse or finger; the page scrolls when you drag near the top/bottom)
- *   - ⤢ switches a tile between one and two columns wide
+ *   - ⤢ steps a tile through the base sizes (S 1x1, M 2x1, T 1x2, L 2x2, XL 3x1, Full 4x1)
  *   - ✕ hides a tile; hidden tiles come back from the "+ name" chips
  *   - Reset layout puts every tile back where the code has it
  *   Saved in 'dash_layout_v1' = { order: [id], hidden: [id], size: { id: 's' | 'w' } }
@@ -24,6 +24,10 @@
   if (window.DashHome) return;
 
   var LAYOUT_KEY = 'dash_layout_v1';
+  // tile sizes, as in the Vitality base: s 1x1, m 2x1, tall 1x2, big 2x2, hero 3x1, band 4x1
+  var SIZES = ['s', 'm', 'tall', 'big', 'hero', 'band'];
+  var SIZE_NAMES = { s: 'Small', m: 'Wide', tall: 'Tall', big: 'Big', hero: 'Hero', band: 'Full width' };
+  var SIZE_SHORT = { s: 'S', m: 'M', tall: 'T', big: 'L', hero: 'XL', band: 'Full' };
   var CHROME_KEY = 'dash_chrome_v1';
 
   /* ---------------- storage ---------------- */
@@ -35,16 +39,19 @@
   function readLayout() {
     var o = obj(readJson(LAYOUT_KEY));
     var size = {}; var s = obj(o.size);
-    Object.keys(s).forEach(function (k) { if (s[k] === 's' || s[k] === 'w') size[k] = s[k]; });
+    Object.keys(s).forEach(function (k) {
+      var v = s[k] === 'w' ? 'm' : s[k];   // 'w' = the first version's "wide"
+      if (SIZES.indexOf(v) >= 0) size[k] = v;
+    });
     return { order: strList(o.order), hidden: strList(o.hidden), size: size };
   }
   function saveLayout(l) { writeJson(LAYOUT_KEY, l); }
 
-  // The default reproduces today's look exactly; nothing changes until you touch it.
+  // The Vitality look: time-of-day greeting with your name, the date, the crystal.
   var DEFAULT_CHROME = {
     background: { mode: 'world', accent: '#6EE7B7', particles: true, mountains: true, c1: '#0b1f17', c2: '#040608', angle: 160, color: '#000000' },
-    greeting: { mode: 'auto', text: '', showName: true, scale: 1 },
-    date: { show: false, format: 'full' },
+    greeting: { mode: 'time', text: '', showName: true, scale: 1 },
+    date: { show: true, format: 'full' },
     gem: { show: true }
   };
   var WORLD_ACCENTS = [
@@ -65,6 +72,7 @@
 
   function readChrome() {
     var o = obj(readJson(CHROME_KEY)), d = DEFAULT_CHROME;
+    if (o.greeting && o.greeting.mode === 'auto') o.greeting.mode = 'time';   // the first version's default
     return {
       background: Object.assign({}, d.background, obj(o.background)),
       greeting: Object.assign({}, d.greeting, obj(o.greeting)),
@@ -81,16 +89,16 @@
   var editing = false;
   var panelOpen = false;
   var fadeIn = false;   // the panel fades in when it opens, not on every change inside it
-  var lastItems = [];   // the tiles the hub handed us on its last render: [{ id, name, wide, resizable }]
+  var lastItems = [];   // the tiles the hub handed us on its last render: [{ id, name, size }]
 
   function rerender() { if (typeof window.render === 'function') window.render(); }
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 
   /* ---------------- the tiles ----------------
-   * items: [{ id, name, html, wide, resizable }] in the code's order.
+   * items: [{ id, name, html, size }] in the code's order (size = its default).
    * Returns the tiles' HTML in your order, minus hidden ones, with your sizes. */
   function arrange(items) {
-    lastItems = items.map(function (t) { return { id: t.id, name: t.name, wide: !!t.wide, resizable: t.resizable !== false }; });
+    lastItems = items.map(function (t) { return { id: t.id, name: t.name, size: t.size || 's' }; });
     var L = readLayout();
     var byId = {}; items.forEach(function (t) { byId[t.id] = t; });
     var seen = {}, list = [];
@@ -105,20 +113,19 @@
       list.splice(at, 0, t);
     });
     return list.filter(function (t) { return L.hidden.indexOf(t.id) < 0; }).map(function (t) {
-      var canSize = t.resizable !== false;
-      var sz = canSize ? L.size[t.id] : null;
-      var wideNow = sz ? sz === 'w' : !!t.wide;
-      var cls = sz ? (sz === 'w' ? ' dhW' : ' dhS') : '';
+      var sz = L.size[t.id] || t.size || 's';
+      var cls = ' sz-' + sz;
+      var nextSz = SIZES[(SIZES.indexOf(sz) + 1) % SIZES.length];
       var ctl = editing
         ? '<span class="dhCtl">'
           + '<button type="button" class="dhBtn dhX" data-dh="hide" data-id="' + esc(t.id) + '" aria-label="Hide ' + esc(t.name) + '" title="Hide">✕</button>'
-          + (canSize ? '<button type="button" class="dhBtn dhSz" data-dh="size" data-id="' + esc(t.id) + '" aria-label="' + (wideNow ? 'Make narrow' : 'Make wide') + '" title="' + (wideNow ? 'Make narrow' : 'Make wide') + '">' + (wideNow ? '⤡' : '⤢') + '</button>' : '')
+          + '<button type="button" class="dhBtn dhSz" data-dh="size" data-id="' + esc(t.id) + '" title="Size: ' + SIZE_NAMES[sz] + ' · tap for ' + SIZE_NAMES[nextSz] + '" aria-label="Size: ' + SIZE_NAMES[sz] + '">⤢ ' + SIZE_SHORT[sz] + '</button>'
           + '</span>'
         : '';
       // tag the tile's opening element: its id, size class, and (when editing) the controls
       var h = t.html, end = h.indexOf('>');
       var open = h.slice(0, end), rest = h.slice(end + 1);
-      if (cls) open = open.replace(/class="([^"]*)"/, function (m, c) { return 'class="' + c + cls + '"'; });
+      open = open.replace(/class="([^"]*)"/, function (m, c) { return 'class="' + c + cls + '"'; });
       return open + ' data-tid="' + esc(t.id) + '">' + ctl + rest;
     }).join('');
   }
@@ -153,17 +160,19 @@
   }
 
   /* ---------------- header pieces ---------------- */
-  // The greeting line under your name. `auto` is the hub's own line.
-  function greet(autoText, name) {
-    var g = readChrome().greeting;
-    if (g.mode === 'custom' && String(g.text || '').trim()) return String(g.text).trim();
-    if (g.mode === 'time') {
-      var h = new Date().getHours();
-      var w = h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
-      return g.showName && name ? w + ', ' + name : w;
+  // The big greeting: { word, name } — "Good afternoon" + your first name
+  // (time of day), "Welcome back" + name, or your own words. name is '' when hidden.
+  function greet(name) {
+    var g = readChrome().greeting, pt = window.dashLang === 'pt';
+    var showName = g.showName !== false && !!name;
+    if (g.mode === 'custom' && String(g.text || '').trim()) {
+      var t = String(g.text).trim();
+      return { word: t, name: showName && t.toLowerCase().indexOf(name.toLowerCase()) < 0 ? name : '' };
     }
-    if (!g.showName && name) return 'Welcome back';
-    return autoText;
+    if (g.mode === 'welcome') return { word: pt ? 'Bem-vindo de volta' : 'Welcome back', name: showName ? name : '' };
+    var h = new Date().getHours();
+    var w = h < 12 ? (pt ? 'Bom dia' : 'Good morning') : h < 18 ? (pt ? 'Boa tarde' : 'Good afternoon') : (pt ? 'Boa noite' : 'Good evening');
+    return { word: w, name: showName ? name : '' };
   }
   function dateText() {
     var d = readChrome().date; if (!d.show) return '';
@@ -211,11 +220,11 @@
       + seg('bgmode', b.mode, [['world', 'World'], ['gradient', 'Gradient'], ['solid', 'Solid']])
       + bgBody
       + '<div class="dhLabel">Greeting</div>'
-      + seg('greet', g.mode, [['auto', 'Welcome back'], ['time', 'Time of day'], ['custom', 'Your own']])
+      + seg('greet', g.mode, [['time', 'Time of day'], ['welcome', 'Welcome back'], ['custom', 'Your own']])
       + (g.mode === 'custom' ? '<input class="dhInput" type="text" maxlength="80" data-dhi="text" placeholder="Write your greeting" value="' + esc(g.text) + '" />' : '')
-      + (g.mode !== 'custom' ? '<div class="dhRow">' + toggle('showName', g.showName !== false, 'Show my name') + '</div>' : '')
-      + '<div class="dhLabel">Name size</div>'
-      + '<input class="dhRange" type="range" min="0.7" max="1.4" step="0.05" data-dhi="scale" value="' + titleScale() + '" aria-label="Name size" />'
+      + '<div class="dhRow">' + toggle('showName', g.showName !== false, 'Show my name') + '</div>'
+      + '<div class="dhLabel">Greeting size</div>'
+      + '<input class="dhRange" type="range" min="0.7" max="1.4" step="0.05" data-dhi="scale" value="' + titleScale() + '" aria-label="Greeting size" />'
       + '<div class="dhLabel">Header</div>'
       + '<div class="dhRow">' + toggle('date', c.date.show, 'Show the date') + toggle('gem', c.gem.show !== false, 'Show the crystal') + '</div>'
       + (c.date.show ? seg('datefmt', c.date.format, [['full', 'Wednesday, December 16'], ['short', 'Wed, Dec 16']]) : '')
@@ -254,9 +263,9 @@
       if (act === 'show') { L.hidden = L.hidden.filter(function (x) { return x !== id; }); saveLayout(L); return rerender(); }
       if (act === 'size') {
         var t = lastItems.filter(function (x) { return x.id === id; })[0]; if (!t) return;
-        var wideNow = L.size[id] ? L.size[id] === 'w' : t.wide;
-        var next = wideNow ? 's' : 'w';
-        if ((next === 'w') === t.wide) delete L.size[id]; else L.size[id] = next;
+        var cur = L.size[id] || t.size;
+        var next = SIZES[(SIZES.indexOf(cur) + 1) % SIZES.length];
+        if (next === t.size) delete L.size[id]; else L.size[id] = next;
         saveLayout(L); return rerender();
       }
       if (act === 'reset') {
@@ -267,7 +276,7 @@
       return;
     }
     // while editing, a tap on a tile never opens it
-    if (editing && e.target.closest('.bento [data-tid]')) { e.preventDefault(); e.stopPropagation(); return; }
+    if (editing && e.target.closest('.vgrid [data-tid]')) { e.preventDefault(); e.stopPropagation(); return; }
 
     var c = e.target.closest('[data-dhc]');
     if (!c) return;
@@ -314,7 +323,7 @@
   document.addEventListener('pointerdown', function (e) {
     if (!editing || drag || (e.pointerType === 'mouse' && e.button !== 0)) return;
     if (e.target.closest('.dhCtl')) return;
-    var el = e.target.closest('.bento [data-tid]'); if (!el) return;
+    var el = e.target.closest('.vgrid [data-tid]'); if (!el) return;
     e.preventDefault();
     drag = { el: el, id: el.getAttribute('data-tid'), sx: e.clientX, sy: e.clientY, on: false, pid: e.pointerId };
     try { el.setPointerCapture(e.pointerId); } catch (er) {}
@@ -385,32 +394,25 @@
     + '.dhHidden{display:flex;gap:6px;flex-wrap:wrap}'
     + '.dhChip{font:500 11px/1 "JetBrains Mono",ui-monospace,Menlo,monospace;letter-spacing:.04em;color:#fff;background:rgba(110,231,183,.08);border:1px dashed rgba(110,231,183,.45);border-radius:999px;padding:7px 11px;cursor:pointer}'
     + '.dhChip:hover{background:rgba(110,231,183,.18)}'
-    // your sizes (beat the hub's own wide / narrow rules)
-    + '.bento > .dhW{grid-column:span 2!important}'
-    + '.bento > .dhS{grid-column:span 1!important}'
-    + '@media (max-width:520px){.bento > .dhW{grid-column:1 / -1!important}}'
-    + '.bento > .dhS.tileGroup .tileSubGroup{display:none}'
-    + '.bento > .dhS.tileGroup .tileTitle{font-size:30px}'
     // edit mode: the iPhone home-screen wobble
-    + 'html.dh-editing .bento > [data-tid]{opacity:1!important;cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;transform-origin:50% 10%;animation:dhJiggle .62s cubic-bezier(.4,0,.2,1) infinite!important}'
-    + 'html.dh-editing .bento > [data-tid]:nth-child(2n){animation-delay:-.18s!important;animation-duration:.66s!important}'
-    + 'html.dh-editing .bento > [data-tid]:nth-child(3n){animation-delay:-.31s!important;animation-duration:.58s!important}'
-    + 'html.dh-editing .bento > [data-tid]:nth-child(4n){animation-delay:-.09s!important;animation-duration:.7s!important}'
-    + 'html.dh-editing .bento > [data-tid]:hover{transform:none!important}'
-    + 'html.dh-editing .bento a{pointer-events:none!important}'
+    + 'html.dh-editing .vgrid > [data-tid]{opacity:1!important;cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;transform-origin:50% 10%;animation:dhJiggle .62s cubic-bezier(.4,0,.2,1) infinite!important}'
+    + 'html.dh-editing .vgrid > [data-tid]:nth-child(2n){animation-delay:-.18s!important;animation-duration:.66s!important}'
+    + 'html.dh-editing .vgrid > [data-tid]:nth-child(3n){animation-delay:-.31s!important;animation-duration:.58s!important}'
+    + 'html.dh-editing .vgrid > [data-tid]:nth-child(4n){animation-delay:-.09s!important;animation-duration:.7s!important}'
+    + 'html.dh-editing .vgrid > [data-tid]:hover{transform:none!important}'
+    + 'html.dh-editing .vgrid .hit{pointer-events:none!important}'
     + '@keyframes dhJiggle{0%,100%{transform:rotate(-.6deg)}50%{transform:rotate(.6deg)}}'
-    + '@media (prefers-reduced-motion:reduce){html.dh-editing .bento > [data-tid]{animation:none!important}}'
+    + '@media (prefers-reduced-motion:reduce){html.dh-editing .vgrid > [data-tid]{animation:none!important}}'
     // while one is lifted: it floats above, the others settle and dim
-    + '.bento.dhDragActive > [data-tid]{animation:none!important}'
-    + '.bento.dhDragActive > [data-tid]:not(.dhDragging){opacity:.55!important;filter:saturate(.85) brightness(.9);transition:opacity .2s,filter .2s}'
-    + '.bento > .dhDragging{z-index:50!important;cursor:grabbing!important;transition:none!important;border-color:#6EE7B7!important;box-shadow:0 0 0 1px #6EE7B7,0 32px 66px -14px rgba(0,0,0,.82)!important}'
+    + '.vgrid.dhDragActive > [data-tid]{animation:none!important}'
+    + '.vgrid.dhDragActive > [data-tid]:not(.dhDragging){opacity:.55!important;filter:saturate(.85) brightness(.9);transition:opacity .2s,filter .2s}'
+    + '.vgrid > .dhDragging{z-index:50!important;cursor:grabbing!important;transition:none!important;border-color:#6EE7B7!important;box-shadow:0 0 0 1px #6EE7B7,0 32px 66px -14px rgba(0,0,0,.82)!important}'
     // the ✕ and ⤢ buttons on each tile
-    + '.bento .dhCtl{position:absolute!important;top:9px;left:9px;z-index:8;display:flex;gap:6px;pointer-events:auto!important}'
-    + '.bento .dhBtn{pointer-events:auto;width:28px;height:28px;border-radius:999px;display:grid;place-items:center;font-size:13px;line-height:1;cursor:pointer;padding:0;-webkit-tap-highlight-color:transparent}'
-    + '.bento .dhX{border:1px solid rgba(255,107,107,.5);background:rgba(20,6,6,.88);color:#ff6b6b}'
-    + '.bento .dhSz{border:1px solid rgba(110,231,183,.45);background:rgba(4,20,14,.88);color:#6EE7B7;font-size:15px}'
-    + 'html.dh-editing .bento .tileNum{visibility:hidden}'
-    + 'html.dh-editing .bento .vitalsHead{padding-left:34px}'
+    + '.vgrid .dhCtl{position:absolute!important;top:9px;left:9px;z-index:8;display:flex;gap:6px;pointer-events:auto!important}'
+    + '.vgrid .dhBtn{pointer-events:auto;width:28px;height:28px;border-radius:999px;display:grid;place-items:center;font-size:13px;line-height:1;cursor:pointer;padding:0;-webkit-tap-highlight-color:transparent}'
+    + '.vgrid .dhX{border:1px solid rgba(255,107,107,.5);background:rgba(20,6,6,.88);color:#ff6b6b}'
+    + '.vgrid .dhSz{width:auto;padding:0 9px;border:1px solid rgba(110,231,183,.45);background:rgba(4,20,14,.88);color:#6EE7B7;font:600 11px/1 "JetBrains Mono",ui-monospace,Menlo,monospace;letter-spacing:.04em}'
+    + 'html.dh-editing .vgrid .index{visibility:hidden}'
     // the Customise panel
     + '.dhOverlay{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,.6);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}'
     + '.dhOverlay.dhIn{animation:dhFade .2s ease}'
@@ -439,7 +441,7 @@
     + '.dhInput{width:100%;box-sizing:border-box;margin-top:10px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.12);border-radius:10px;color:#fff;font:400 14px/1.3 Inter,-apple-system,sans-serif;padding:10px 12px;outline:none}'
     + '.dhInput:focus{border-color:rgba(110,231,183,.5)}'
     + '.dhRange{width:100%;accent-color:#6EE7B7}'
-    + '.hdrDate{margin:4px 0 0;font:500 11px/1.3 "JetBrains Mono",ui-monospace,Menlo,monospace;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,.42)}'
+    + '.hdrDateX{margin:4px 0 0;font:500 11px/1.3 "JetBrains Mono",ui-monospace,Menlo,monospace;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,.42)}'
     + 'html.dh-panel-open{overflow:hidden}';
   var st = document.createElement('style'); st.id = 'dash-home-edit'; st.textContent = css;
   (document.head || document.documentElement).appendChild(st);
