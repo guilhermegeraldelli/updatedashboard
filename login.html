@@ -35,6 +35,10 @@
   .msg.ok{color:#A7F3D0}
   .who{margin:0 0 18px;padding:12px 14px;border-radius:12px;background:rgba(110,231,183,.07);border:1px solid rgba(110,231,183,.2);font-size:14px}
   .note{margin-top:18px;font-size:12px;line-height:1.45;color:rgba(232,245,238,.42)}
+  .top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .lang{display:flex;padding:3px;border-radius:999px;background:rgba(0,0,0,.35);border:1px solid rgba(167,243,208,.14)}
+  .lang button{min-width:40px;padding:6px 10px;border:0;border-radius:999px;background:none;color:rgba(232,245,238,.55);font:600 11px "JetBrains Mono",monospace;letter-spacing:.08em;cursor:pointer}
+  .lang button.on{background:#E8F5EE;color:#04130c}
   .pwWrap{position:relative}
   .pwWrap input{padding-right:50px}
   .eye{position:absolute;top:0;right:0;width:48px;height:100%;display:grid;place-items:center;border:0;background:none;color:rgba(232,245,238,.5);cursor:pointer;border-radius:0 12px 12px 0}
@@ -46,7 +50,8 @@
 </head>
 <body>
 <main class="card">
-  <div class="eyebrow" data-t="eyebrow">Dashboard</div>
+  <div class="top"><div class="eyebrow" data-t="eyebrow">Dashboard</div>
+    <div class="lang" role="group" aria-label="Language"><button type="button" data-lang="en">EN</button><button type="button" data-lang="pt">PT</button></div></div>
   <h1 id="title" data-t="title">Sign in</h1>
   <p class="sub" id="sub" data-t="sub">Once per device. After that it remembers you.</p>
 
@@ -74,7 +79,8 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 (function () {
-  var PT = (function () { try { return localStorage.getItem('dash_lang') === 'pt'; } catch (e) { return false; } })();
+  // English by default; the EN | PT switch here is remembered for this page only
+  var PT = (function () { try { return localStorage.getItem('login_lang') === 'pt'; } catch (e) { return false; } })();
   var T = {
     eyebrow: ['Dashboard', 'Dashboard'],
     title: ['Sign in', 'Entrar'], titleUp: ['Create account', 'Criar conta'],
@@ -154,6 +160,13 @@
     this.setAttribute('aria-label', show ? (PT ? 'Esconder senha' : 'Hide password') : (PT ? 'Mostrar senha' : 'Show password'));
   });
   $('eye').setAttribute('aria-label', PT ? 'Mostrar senha' : 'Show password');
+  document.querySelectorAll('.lang button').forEach(function (b) {
+    b.classList.toggle('on', (b.getAttribute('data-lang') === 'pt') === PT);
+    b.addEventListener('click', function () {
+      try { localStorage.setItem('login_lang', b.getAttribute('data-lang')); } catch (e) {}
+      location.reload();
+    });
+  });
   $('goBtn').addEventListener('click', go);
   $('outBtn').addEventListener('click', async function () {
     try { if (sb) await sb.auth.signOut(); } catch (e) {}
