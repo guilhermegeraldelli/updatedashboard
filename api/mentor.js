@@ -1,69 +1,103 @@
-// POST /api/mentor — server-side proxy to the Anthropic Messages API (as in the
-// original template).
+// POST /api/mentor — server-side proxy for Nova's replies.
 //
 // The browser (mentor.html, peak.html) posts { system, messages, max_tokens };
-// this function adds the secret API key from a Vercel environment variable and
-// forwards it to Anthropic. The key is NEVER sent to the browser or committed.
+// this function adds a secret key from a Vercel environment variable and asks
+// an AI. The key is NEVER sent to the browser or committed.
 //
-// Set this in Vercel → Project → Settings → Environment Variables (and in a
-// local .env file for `vercel dev`):
-//   ANTHROPIC_API_KEY = sk-ant-...
+// Set ONE of these in Vercel → Project → Settings → Environment Variables:
+//   GEMINI_API_KEY    = free key from https://aistudio.google.com (Get API key)
+//   ANTHROPIC_API_KEY = sk-ant-...  (paid; used when there is no Gemini key)
+// Optional: GEMINI_MODEL to pick another Gemini model.
 //
 // The reply goes back in the shape the pages read: { content: [{ type: 'text', text }] }
-// (only the text: the model's thinking blocks are left out), or { error: '...' }.
-const MODEL = 'claude-opus-5-5';
+// (only the answer: the model's thinking is left out), or { error: '...' }.
+const GEMINI_MODEL = (process.env.GEMINI_MODEL || '').trim() || 'gemini-3.8-flash';
+const GEMINI_FALLBACK = 'gemini-flash-latest';   // Google's alias, if the model above is retired
+const CLAUDE_MODEL = 'claude-opus-5-5';
+
+// Anthropic-style content (string or blocks) -> plain text
+function asText(c) {
+  if (typeof c === 'string') return c;
+  if (Array.isArray(c)) return c.map(b => (b && b.text) || '').join('');
+  return '';
+}
+const reply = (text, model) => ({ content: [{ type: 'text', text }], model });
+
+async function askGemini(key, body, model) {
+  const req = {
+    contents: (Array.isArray(body.messages) ? body.messages : []).map(m => ({
+      role: m && m.role === 'assistant' ? 'model' : 'user',
+      parts: [{ text: asText(m && m.content) }],
+    })),
+    // thinking counts against this cap, so leave room for it on top of the short reply
+    generationConfig: { maxOutputTokens: Math.max(Number(body.max_tokens) || 0, 2048), thinkingConfig: { thinkingLevel: 'low' } },
+  };
+  const sys = asText(body.system);
+  if (sys) req.systemInstruction = { parts: [{ text: sys }] };
+  const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
+    method: 'POST',
+    headers: { 'x-goog-api-key': key, 'content-type': 'application/json' },
+    body: JSON.stringify(req),
+  });
+  const data = await r.json().catch(() => ({}));
+  return { r, data };
+}
+
+async function gemini(key, body) {
+  let { r, data } = await askGemini(key, body, GEMINI_MODEL);
+  // the model was renamed or retired: try Google's "latest flash" alias once
+  if (r.status === 404 && GEMINI_MODEL !== GEMINI_FALLBACK) ({ r, data } = await askGemini(key, body, GEMINI_FALLBACK));
+  if (!r.ok) {
+    const msg = (data.error && data.error.message) || 'Gemini error ' + r.status;
+    return { status: r.status, out: { error: r.status === 429 ? 'Free daily limit reached — try again later' : msg } };
+  }
+  if (data.promptFeedback && data.promptFeedback.blockReason) return { status: 200, out: reply("I can't help with that one — try asking another way.", GEMINI_MODEL) };
+  const cand = (data.candidates || [])[0] || {};
+  const text = ((cand.content && cand.content.parts) || []).filter(p => p && !p.thought && p.text).map(p => p.text).join('').trim();
+  if (!text) return { status: 200, out: reply(cand.finishReason === 'SAFETY' ? "I can't help with that one — try asking another way." : "Hmm, I lost my train of thought — ask me again?", GEMINI_MODEL) };
+  return { status: 200, out: reply(text, data.modelVersion || GEMINI_MODEL) };
+}
+
+async function claude(key, body) {
+  const req = {
+    model: CLAUDE_MODEL,
+    max_tokens: Math.max(Number(body.max_tokens) || 0, 4096),   // Opus 5.5 always thinks: leave room
+    output_config: { effort: 'low' },
+    messages: Array.isArray(body.messages) ? body.messages : [],
+    fallbacks: 'default',                                        // a declined request retries on a suitable model
+  };
+  if (body.system) req.system = body.system;
+  const r = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'x-api-key': key, 'anthropic-version': '2026-10-21', 'anthropic-beta': 'server-side-fallback-2026-07-01', 'content-type': 'application/json' },
+    body: JSON.stringify(req),
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok || data.type === 'error') return { status: r.ok ? 502 : r.status, out: { error: (data.error && data.error.message) || 'Anthropic error ' + r.status } };
+  if (data.stop_reason === 'refusal') return { status: 200, out: reply("I can't help with that one — try asking another way.", data.model) };
+  const text = (data.content || []).filter(b => b && b.type === 'text').map(b => b.text).join('').trim();
+  return { status: 200, out: reply(text, data.model) };
+}
 
 module.exports = async (req, res) => {
   res.setHeader('content-type', 'application/json');
   if (req.method !== 'POST') { res.statusCode = 405; res.end(JSON.stringify({ error: 'POST only' })); return; }
-
-  const key = (process.env.ANTHROPIC_API_KEY || '').trim();
-  if (!key) { res.statusCode = 500; res.end(JSON.stringify({ error: 'ANTHROPIC_API_KEY is not set in Vercel' })); return; }
 
   // Vercel auto-parses JSON bodies; fall back to manual parse just in case.
   let body = req.body;
   if (typeof body === 'string') { try { body = JSON.parse(body); } catch { body = {}; } }
   if (!body || typeof body !== 'object') body = {};
 
-  // Only the fields the pages use. Opus 5.5 always thinks, so leave room for that
-  // on top of the short reply; a quick chat does well at low effort.
-  const request = {
-    model: MODEL,
-    max_tokens: Math.max(Number(body.max_tokens) || 0, 4096),
-    output_config: { effort: 'low' },
-    messages: Array.isArray(body.messages) ? body.messages : [],
-    // if a safety check declines, Anthropic retries on a suitable model
-    fallbacks: 'default',
-  };
-  if (body.system) request.system = body.system;
+  const gKey = (process.env.GEMINI_API_KEY || '').trim();
+  const aKey = (process.env.ANTHROPIC_API_KEY || '').trim();
+  if (!gKey && !aKey) { res.statusCode = 500; res.end(JSON.stringify({ error: 'Nova has no AI key yet — add GEMINI_API_KEY (free) in Vercel' })); return; }
 
   try {
-    const r = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST',
-      headers: {
-        'x-api-key': key,
-        'anthropic-version': '2026-10-21',
-        'anthropic-beta': 'server-side-fallback-2026-07-01',
-        'content-type': 'application/json',
-      },
-      body: JSON.stringify(request),
-    });
-    const data = await r.json();
-    if (!r.ok || data.type === 'error') {
-      res.statusCode = r.ok ? 502 : r.status;
-      res.end(JSON.stringify({ error: (data.error && data.error.message) || 'Anthropic error ' + r.status }));
-      return;
-    }
-    if (data.stop_reason === 'refusal') {
-      res.statusCode = 200;
-      res.end(JSON.stringify({ content: [{ type: 'text', text: "I can't help with that one — try asking another way." }], model: data.model }));
-      return;
-    }
-    const text = (data.content || []).filter(b => b && b.type === 'text').map(b => b.text).join('').trim();
-    res.statusCode = 200;
-    res.end(JSON.stringify({ content: [{ type: 'text', text }], model: data.model }));
+    const { status, out } = gKey ? await gemini(gKey, body) : await claude(aKey, body);
+    res.statusCode = status;
+    res.end(JSON.stringify(out));
   } catch (e) {
     res.statusCode = 502;
-    res.end(JSON.stringify({ error: 'Failed to reach Anthropic: ' + e.message }));
+    res.end(JSON.stringify({ error: 'Failed to reach the AI: ' + e.message }));
   }
 };
