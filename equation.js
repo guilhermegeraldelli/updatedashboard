@@ -80,7 +80,7 @@
       return '<section class="eq vtTile eqEmpty">' + VEE_ART
         + '<div class="eqIn2"><div class="eqEyebrow">Your equation · y</div>'
         + '<h2 class="eqTitle">What is all of this for?</h2>'
-        + '<p class="eqEmptyBody">Set your main goal and weigh how much each tile moves it. Every tile above becomes an input.</p>'
+        + '<p class="eqEmptyBody">Set your main goal and weigh how much each tile moves it. Every tile below becomes an input.</p>'
         + '<button type="button" class="btn btn-primary eqCta" data-eq="edit" data-id="main">Set your main goal</button></div></section>';
     }
     var chips = all().filter(function (x) { return x.title; }).map(function (x) {

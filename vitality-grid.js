@@ -86,6 +86,9 @@
     var attrs = (o.mode ? ' data-orb="' + o.mode + '"' : '') + (o.roam ? ' data-roam="' + o.roam + '"' : '') + (o.pt ? ' data-pt="' + o.pt + '"' : '');
     var cls = 'vt' + (vee ? ' vee' : '') + (S.cls && !vee ? ' ' + S.cls : '');
     var stat = spec.stat ? '<span class="stat">' + esc(spec.stat.value) + (spec.stat.unit ? '<i>' + esc(spec.stat.unit) + '</i>' : '') + '</span>' : '';
+    var links = spec.links && spec.links.length ? '<span class="vLinks">' + spec.links.map(function (l) {
+      return '<a class="vLink" href="' + esc(l.href) + '">' + esc(l.name) + '</a>';
+    }).join('') + '</span>' : '';
     var hit = spec.action
       ? '<button type="button" class="hit" data-action="' + esc(spec.action) + '" aria-label="' + esc(spec.label) + '"></button>'
       : '<a class="hit" href="' + esc(spec.href) + '" aria-label="' + esc(spec.label) + '"></a>';
@@ -96,8 +99,8 @@
       + (vee ? '' : '<span class="glyph">' + S.glyph + '</span>')
       + (spec.badge || '')
       + (vee
-        ? '<span class="label">' + esc(spec.label) + '</span><span class="kicker">' + esc(spec.kicker || '') + '</span>'
-        : '<div class="cap">' + stat + '<span class="label">' + esc(spec.label) + '</span></div>')
+        ? '<div class="veeCap"><span class="label">' + esc(spec.label) + '</span><span class="kicker">' + esc(spec.kicker || '') + '</span>' + links + '</div>'
+        : '<div class="cap"><div class="capRow">' + stat + '<span class="label">' + esc(spec.label) + '</span></div>' + links + '</div>')
       + '<span class="arrow">→</span>'
       + hit
       + '</div>';
@@ -141,11 +144,25 @@
     + '.vgrid .glyph svg{width:100%;height:100%;display:block}'
     + '.vgrid .label{font-family:"Instrument Serif",Georgia,serif;font-style:italic;font-size:22px;line-height:1.1;text-transform:uppercase;letter-spacing:.01em;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}'
     + '.vgrid .arrow{position:absolute;right:18px;bottom:17px;z-index:6;color:#fff;opacity:.4;font-size:14px;pointer-events:none;transition:opacity .2s,transform .2s}'
-    + '.vgrid .cap{position:absolute;left:20px;right:44px;bottom:16px;z-index:6;display:flex;flex-direction:column;gap:3px;align-items:flex-start;pointer-events:none}'
-    + '.vgrid .vt.live .cap{flex-direction:row-reverse;justify-content:flex-end;align-items:baseline;gap:12px}'
+    + '.vgrid .cap{position:absolute;left:20px;right:44px;bottom:16px;z-index:8;display:flex;flex-direction:column;gap:3px;align-items:flex-start;pointer-events:none}'
+    + '.vgrid .capRow{display:flex;flex-direction:column;gap:3px;align-items:flex-start;max-width:100%}'
+    + '.vgrid .vt.live .capRow{flex-direction:row-reverse;justify-content:flex-end;align-items:baseline;gap:12px}'
     + '.vgrid .stat{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:15px;font-weight:500;letter-spacing:.01em;color:var(--mint);white-space:nowrap}'
     + '.vgrid .stat i{font-style:normal;font-size:10px;font-weight:500;letter-spacing:.12em;text-transform:uppercase;color:rgba(255,255,255,.5);margin-left:4px}'
     + '.vgrid .fin .stat{color:var(--gold)}'
+    // the panel's own pages (Gym · Logger · Progress …), clickable over the tile
+    + '.vgrid .vLinks{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;pointer-events:auto}'
+    + '.vgrid .vLink{font:500 10.5px/1 "JetBrains Mono",ui-monospace,Menlo,monospace;letter-spacing:.06em;color:rgba(255,255,255,.86);text-decoration:none;white-space:nowrap;'
+    + 'padding:6px 10px;border-radius:999px;border:1px solid rgba(110,231,183,.28);background:rgba(110,231,183,.07);transition:background .2s,border-color .2s,color .2s}'
+    + '.vgrid .vLink:hover{background:rgba(110,231,183,.2);border-color:#6EE7B7;color:#fff}'
+    + '.vgrid .fin .vLink{border-color:rgba(232,150,74,.35);background:rgba(232,150,74,.08)}'
+    + 'html.dh-editing .vgrid .vLinks{pointer-events:none}'
+    + '@media (max-width:760px){.vgrid .vLink{font-size:10px;padding:5px 8px}.vgrid .vLinks{gap:5px}'
+    // phones: the number goes above the title (no room beside it), and a tall tile
+    // with page buttons keeps its drawing in the top half, clear of the text
+    + '.vgrid .vt.live .capRow{flex-direction:column;align-items:flex-start;gap:3px}'
+    + '.vgrid .vt.sz-tall:has(.vLinks) .art{height:52%}}'
+    + '.vgrid .capRow .label{flex-shrink:0;min-width:0}'
     + '.vgrid .hit{position:absolute;inset:0;z-index:7;display:block;border:0;padding:0;margin:0;background:transparent;cursor:pointer;border-radius:inherit}'
     + '.vgrid .hit:focus-visible{outline:2px solid var(--mint);outline-offset:2px}'
     // line art + orbs
@@ -163,8 +180,9 @@
     + '.vgrid .vee .disc{position:absolute;left:50%;top:45%;width:320px;height:320px;transform:translate(-50%,-50%);z-index:1;pointer-events:none;background:radial-gradient(circle,rgba(110,231,183,.11) 0%,rgba(110,231,183,.05) 42%,transparent 66%);animation:vtDisc 9s cubic-bezier(.16,1,.3,1) infinite}'
     + '@keyframes vtDisc{0%,100%{opacity:.75;transform:translate(-50%,-50%) scale(.97)}50%{opacity:1;transform:translate(-50%,-50%) scale(1.03)}}'
     + '.vgrid .vee .scrim{position:absolute;inset:0;z-index:4;pointer-events:none;background:linear-gradient(105deg,rgba(4,6,10,.78) 0%,rgba(4,6,10,.18) 36%,transparent 54%)}'
-    + '.vgrid .vee .label{position:absolute;left:22px;bottom:44px;z-index:6;font-size:32px;pointer-events:none}'
-    + '.vgrid .vee .kicker{position:absolute;left:22px;bottom:24px;z-index:6;font-family:"JetBrains Mono",ui-monospace,monospace;font-size:11px;font-weight:500;letter-spacing:.18em;text-transform:uppercase;color:var(--mint);opacity:.9;pointer-events:none}'
+    + '.vgrid .veeCap{position:absolute;left:22px;right:48px;bottom:22px;z-index:8;display:flex;flex-direction:column;align-items:flex-start;gap:6px;pointer-events:none}'
+    + '.vgrid .vee .label{font-size:32px}'
+    + '.vgrid .vee .kicker{z-index:6;font-family:"JetBrains Mono",ui-monospace,monospace;font-size:11px;font-weight:500;letter-spacing:.18em;text-transform:uppercase;color:var(--mint);opacity:.9;pointer-events:none}'
     + '.vgrid .chip{fill:rgba(110,231,183,.035);stroke:rgba(167,243,208,.4);stroke-width:1.6}'
     + '.vgrid .wire{fill:none;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}'
     + '.vgrid .feed{fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:5 195;opacity:0}'

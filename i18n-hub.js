@@ -12,7 +12,7 @@
 
       // goal equation
       'Your equation · y': 'Sua equação · y', 'Every tile is an input · y = Σ w·x': 'Cada bloco é uma entrada · y = Σ w·x', '★ Main goal · y': '★ Meta principal · y',
-      'Set your main goal and weigh how much each tile moves it. Every tile above becomes an input.': 'Defina sua meta principal e quanto cada bloco a move. Cada bloco acima vira uma entrada.',
+      'Set your main goal and weigh how much each tile moves it. Every tile below becomes an input.': 'Defina sua meta principal e quanto cada bloco a move. Cada bloco abaixo vira uma entrada.',
       'Your equation': 'Sua equação', 'What is all of this for?': 'Pra que serve tudo isso?',
       'Set your main goal and weigh how much each tile moves it. Your board then shows what matters most for it.': 'Defina sua meta principal e quanto cada bloco a move. O painel passa a mostrar o que mais importa pra ela.',
       'Set your main goal': 'Definir meta principal', 'Main goal · y': 'Meta principal · y', 'Goal · y': 'Meta · y', '+ goal': '+ meta', 'Add a goal': 'Adicionar meta',

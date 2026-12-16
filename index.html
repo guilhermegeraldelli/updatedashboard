@@ -32,8 +32,8 @@ img{max-width:100%;height:auto}
 <script>try{document.documentElement.setAttribute("data-theme",localStorage.getItem("patron_theme")||"nocturne");}catch(e){document.documentElement.setAttribute("data-theme","nocturne");}</script>
 <script src="icons.js?v=1"></script>
 <script src="vee-tiles.js?v=1"></script>
-<script src="equation.js?v=4"></script>
-<script src="vitality-grid.js?v=1"></script>
+<script src="equation.js?v=5"></script>
+<script src="vitality-grid.js?v=4"></script>
 <script src="home-edit.js?v=2"></script>
 <style>
 /* ============================================================
@@ -958,7 +958,9 @@ function homeTiles(){
     let st = null; for (const f of files){ st = statFor(f); if (st) break; }
     return { id: a.file, name: a.name, size: s.size,
       html: G.tile({ slot: s.slot, index: s.index, label: a.name, href: a.group ? 'group.html?g=' + a.group : a.file,
-        kicker: 'Your AI mentor', stat: st ? { value: st.value, unit: st.label } : null, badge: badge(a.file) }) };
+        kicker: 'Your AI mentor', stat: st ? { value: st.value, unit: st.label } : null, badge: badge(a.file),
+        // the panel's own pages, as buttons on the tile
+        links: a.links ? a.links.map(l => ({ name: l.name, href: 'group.html?g=' + a.group + '#' + l.tab })) : null }) };
   }).filter(Boolean);
 }
 
@@ -967,10 +969,10 @@ function render(){
   try { const bn = brandName(); document.title = (bn === 'Dashboard' ? 'Dashboard' : bn + ' · dashboard'); } catch(e){}
   const app = document.getElementById('app');
   const eq = window.DashEq ? window.DashEq.html() : '';
-  // The page: header, then the Vitality tile grid (right under the greeting, as in
-  // the base), then today's reminders, your goal equation and the live strip.
+  // The page: header, your goal equation, the live strip and today's reminders,
+  // then the Vitality tile grid.
   const head = headerHtml();
-  const rest = remindersHtml() + eq + tickerHtml();
+  const rest = eq + tickerHtml() + remindersHtml();
   const top = head + '\u0000' + rest;
   const DH = window.DashHome;
   const tiles = homeTiles();
@@ -982,7 +984,7 @@ function render(){
     const oldBar = app.querySelector(':scope > .dhBar'); if (oldBar) oldBar.remove();
     const t = document.createElement('template'); t.innerHTML = bento; oldBento.replaceWith(t.content);
   } else {
-    app.innerHTML = head + bento + rest;
+    app.innerHTML = head + rest + bento;
   }
   if (!lastRender) setTimeout(() => document.documentElement.classList.add('intro-done'), 1600);
   const changed = !lastRender || lastRender.top !== top || lastRender.bento !== bento;
