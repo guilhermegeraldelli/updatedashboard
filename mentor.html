@@ -8,6 +8,8 @@
 <title>Nova · AI Mentor</title>
 <!-- EN | PT language switch (packs before i18n.js) -->
 <script src="i18n-suite.js"></script>
+<!-- saved chat messages stay in the language they were written in -->
+<script>(window.DASH_I18N = window.DASH_I18N || []).push({ skip: ".chat-saved" });</script>
 <script src="i18n.js"></script>
 <style>
 /* ============================================================
@@ -214,6 +216,12 @@ body {
   function scrollFeed() { feed.scrollTop = feed.scrollHeight; }
   function setStatus(s) { statusText.textContent = s; }
 
+  const CHAT_LS = 'nova_chat_v1';      // the conversation, kept across reloads and language switches
+  function loadChat() { try { const a = JSON.parse(localStorage.getItem(CHAT_LS) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+  function saveMsg(role, text) {
+    const a = loadChat(); a.push({ role, text, t: Date.now() });
+    try { localStorage.setItem(CHAT_LS, JSON.stringify(a.slice(-80))); } catch (e) {}
+  }
   const KEY_LS = 'nova_openrouter_key';   // old browser-only key: never sent as data
 
   /* ---- read everything the dashboard has saved (each app stores its own
@@ -222,7 +230,7 @@ body {
     const out = {};
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i);
-      if (k === 'patron_theme' || k === KEY_LS) continue; // never send the API key as data
+      if (k === 'patron_theme' || k === KEY_LS || k === CHAT_LS) continue; // never send the API key as data
       try { out[k] = JSON.parse(localStorage.getItem(k)); }
       catch { out[k] = localStorage.getItem(k); }
     }
@@ -302,7 +310,7 @@ body {
 
   function addUser(text) {
     const el = document.createElement('div');
-    el.className = 'msg user';
+    el.className = 'msg user chat-saved';
     el.innerHTML = '<div class="bubble">' + escapeHtml(text) + '</div>';
     feed.appendChild(el); scrollFeed();
   }
@@ -347,7 +355,9 @@ body {
     catch (e) { replyText = "Hmm, I couldn't reach my brain just now — check your connection and try again."; }
 
     loader.stop();
+    loader.el.classList.add('chat-saved');
     loader.el.innerHTML = '<div class="bubble"><span class="tagchip">Nova</span>' + revealMarkup(highlightReply(replyText)) + '</div>';
+    if (!/^Hmm, I couldn't reach my brain/.test(replyText)) saveMsg('nova', replyText);
     setStatus('talking…');
     if (window.Nova) window.Nova.setExpression('happy', 4);
     scrollFeed();
@@ -357,6 +367,7 @@ body {
   function send(text) {
     if (!text.trim()) return;
     addUser(text.trim());
+    saveMsg('user', text.trim());
     respond(text.trim());
     chatInput.value = '';
   }
@@ -401,6 +412,15 @@ body {
     el.className = 'msg coach';
     el.innerHTML = '<div class="bubble"><span class="tagchip">Nova</span><div class="bubble-text">Hey — I am <b>Nova</b>, your mentor. Ask me about food, training, sleep, or just where to start. I will keep it real and give you <b>one thing to act on</b>.</div></div>';
     feed.appendChild(el);
+    // bring back the saved conversation (survives reloads and the EN | PT switch)
+    loadChat().forEach(m => {
+      if (m.role === 'user') { addUser(m.text); return; }
+      const r = document.createElement('div');
+      r.className = 'msg coach chat-saved';
+      r.innerHTML = '<div class="bubble"><span class="tagchip">Nova</span>' + revealMarkup(highlightReply(m.text)) + '</div>';
+      feed.appendChild(r);
+    });
+    scrollFeed();
   })();
   </script>
 
