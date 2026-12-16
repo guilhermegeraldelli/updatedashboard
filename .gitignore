@@ -2,3 +2,7 @@ Patron-Rowan4/
 .env
 .vercel
 .env*
+
+# personal data backups: stay on this computer only (never GitHub / the site)
+backups/
+*-backup-*.json
