@@ -12,7 +12,11 @@
 // The reply goes back in the shape the pages read: { content: [{ type: 'text', text }] }
 // (only the answer: the model's thinking is left out), or { error: '...' }.
 const GEMINI_MODEL = (process.env.GEMINI_MODEL || '').trim() || 'gemini-3.8-flash';
-const GEMINI_FALLBACK = 'gemini-flash-latest';   // Google's alias, if the model above is retired
+// free models to try next when one is busy ("high demand"), out of free quota
+// (each model has its own) or retired; the last is Google's "latest flash" alias
+const GEMINI_CHAIN = [GEMINI_MODEL, 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-flash-latest']
+  .filter((m, i, a) => a.indexOf(m) === i);
+const RETRY = { 404: 1, 429: 1, 500: 1, 503: 1 };
 const CLAUDE_MODEL = 'claude-opus-5-5';
 
 // Anthropic-style content (string or blocks) -> plain text
@@ -44,18 +48,21 @@ async function askGemini(key, body, model) {
 }
 
 async function gemini(key, body) {
-  let { r, data } = await askGemini(key, body, GEMINI_MODEL);
-  // the model was renamed or retired: try Google's "latest flash" alias once
-  if (r.status === 404 && GEMINI_MODEL !== GEMINI_FALLBACK) ({ r, data } = await askGemini(key, body, GEMINI_FALLBACK));
+  let r, data, used;
+  for (const m of GEMINI_CHAIN) {
+    used = m;
+    ({ r, data } = await askGemini(key, body, m));
+    if (r.ok || !RETRY[r.status]) break;          // answered, or a problem another model won't fix
+  }
   if (!r.ok) {
     const msg = (data.error && data.error.message) || 'Gemini error ' + r.status;
-    return { status: r.status, out: { error: r.status === 429 ? 'Free daily limit reached — try again later' : msg } };
+    return { status: r.status, out: { error: r.status === 429 ? 'Free daily limit reached — try again later' : r.status === 503 ? 'The free AI is busy right now — try again in a minute' : msg } };
   }
-  if (data.promptFeedback && data.promptFeedback.blockReason) return { status: 200, out: reply("I can't help with that one — try asking another way.", GEMINI_MODEL) };
+  if (data.promptFeedback && data.promptFeedback.blockReason) return { status: 200, out: reply("I can't help with that one — try asking another way.", used) };
   const cand = (data.candidates || [])[0] || {};
   const text = ((cand.content && cand.content.parts) || []).filter(p => p && !p.thought && p.text).map(p => p.text).join('').trim();
-  if (!text) return { status: 200, out: reply(cand.finishReason === 'SAFETY' ? "I can't help with that one — try asking another way." : "Hmm, I lost my train of thought — ask me again?", GEMINI_MODEL) };
-  return { status: 200, out: reply(text, data.modelVersion || GEMINI_MODEL) };
+  if (!text) return { status: 200, out: reply(cand.finishReason === 'SAFETY' ? "I can't help with that one — try asking another way." : "Hmm, I lost my train of thought — ask me again?", used) };
+  return { status: 200, out: reply(text, data.modelVersion || used) };
 }
 
 async function claude(key, body) {
