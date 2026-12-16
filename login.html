@@ -35,6 +35,12 @@
   .msg.ok{color:#A7F3D0}
   .who{margin:0 0 18px;padding:12px 14px;border-radius:12px;background:rgba(110,231,183,.07);border:1px solid rgba(110,231,183,.2);font-size:14px}
   .note{margin-top:18px;font-size:12px;line-height:1.45;color:rgba(232,245,238,.42)}
+  .pwWrap{position:relative}
+  .pwWrap input{padding-right:50px}
+  .eye{position:absolute;top:0;right:0;width:48px;height:100%;display:grid;place-items:center;border:0;background:none;color:rgba(232,245,238,.5);cursor:pointer;border-radius:0 12px 12px 0}
+  .eye:hover,.eye[aria-pressed="true"]{color:#6EE7B7}
+  .eye .slash{display:none}
+  .eye[aria-pressed="true"] .slash{display:block}
   [hidden]{display:none!important}
 </style>
 </head>
@@ -54,7 +60,10 @@
     <label for="email" data-t="email">Email</label>
     <input id="email" type="email" autocomplete="username" inputmode="email" required />
     <label for="pw" data-t="pw">Password</label>
-    <input id="pw" type="password" autocomplete="current-password" minlength="6" required />
+    <div class="pwWrap">
+      <input id="pw" type="password" autocomplete="current-password" minlength="6" required />
+      <button type="button" class="eye" id="eye" aria-label="Show password" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M4 4l16 16"/></svg></button>
+    </div>
     <button class="btn" id="submit" type="submit" data-t="go">Sign in</button>
     <button class="ghost" id="mode" type="button" data-t="toSignup">First time? Create your account</button>
     <div class="msg" id="msg" role="status"></div>
@@ -137,6 +146,14 @@
   })();
 
   $('mode').addEventListener('click', function () { setMode(!signup); });
+  // show / hide the password
+  $('eye').addEventListener('click', function () {
+    var show = $('pw').type === 'password';
+    $('pw').type = show ? 'text' : 'password';
+    this.setAttribute('aria-pressed', String(show));
+    this.setAttribute('aria-label', show ? (PT ? 'Esconder senha' : 'Hide password') : (PT ? 'Mostrar senha' : 'Show password'));
+  });
+  $('eye').setAttribute('aria-label', PT ? 'Mostrar senha' : 'Show password');
   $('goBtn').addEventListener('click', go);
   $('outBtn').addEventListener('click', async function () {
     try { if (sb) await sb.auth.signOut(); } catch (e) {}
