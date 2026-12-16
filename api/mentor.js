@@ -38,11 +38,17 @@ async function askGemini(key, body, model) {
   };
   const sys = asText(body.system);
   if (sys) req.systemInstruction = { parts: [{ text: sys }] };
-  const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
-    method: 'POST',
-    headers: { 'x-goog-api-key': key, 'content-type': 'application/json' },
-    body: JSON.stringify(req),
-  });
+  let r;
+  try {
+    r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
+      method: 'POST',
+      headers: { 'x-goog-api-key': key, 'content-type': 'application/json' },
+      body: JSON.stringify(req),
+      signal: AbortSignal.timeout(20000),            // a model this slow is overloaded: move on to the next
+    });
+  } catch (e) {
+    return { r: { ok: false, status: 503 }, data: { error: { message: 'timed out' } } };
+  }
   const data = await r.json().catch(() => ({}));
   return { r, data };
 }
