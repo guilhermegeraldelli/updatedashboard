@@ -1,12 +1,15 @@
 // Portuguese (pt-BR) translation for the dashboard (core list: Health + Gym; pages add their own lists).
-// Follows the EN | PT switch on the Home page (localStorage 'dash_lang').
+// Follows the EN | PT switch on the Home page. English every time you open the
+// dashboard: PT lasts for that visit only (sessionStorage 'dash_lang').
 // It translates on-screen text as each page renders it, plus placeholders,
 // tooltips and pop-up messages. Text the user typed (supplement names,
 // exercise names, notes) is never changed.
 (function () {
   'use strict';
   let LANG = 'en';
-  try { LANG = localStorage.getItem('dash_lang') === 'pt' ? 'pt' : 'en'; } catch (e) {}
+  try { LANG = sessionStorage.getItem('dash_lang') === 'pt' ? 'pt' : 'en'; } catch (e) {}
+  // the old saved choice (it also synced between devices) is no longer used
+  try { if (localStorage.getItem('dash_lang') != null) localStorage.removeItem('dash_lang'); } catch (e) {}
   window.dashLang = LANG;
   window.dashTr = function (s) { return s; };
 
@@ -35,7 +38,7 @@
     b.innerHTML = '<span data-l="en">EN</span><span data-l="pt">PT</span>';
     b.querySelectorAll('span').forEach(s => s.classList.toggle('is-on', s.dataset.l === LANG));
     b.addEventListener('click', () => {
-      try { localStorage.setItem('dash_lang', LANG === 'pt' ? 'en' : 'pt'); } catch (e) {}
+      try { sessionStorage.setItem('dash_lang', LANG === 'pt' ? 'en' : 'pt'); } catch (e) {}
       location.reload();
     });
     return b;
