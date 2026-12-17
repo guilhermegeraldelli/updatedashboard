@@ -162,6 +162,10 @@
     // with page buttons keeps its drawing in the top half, clear of the text
     + '.vgrid .vt.live .capRow{flex-direction:column;align-items:flex-start;gap:3px}'
     + '.vgrid .vt.sz-tall:has(.vLinks) .art{height:52%}}'
+    // a tile with page buttons keeps its drawing above the title and buttons, never through them
+    + '.vgrid .vt:not(.vee):has(.vLinks) .art{height:calc(100% - 96px);min-height:40px}'
+    // wide tiles (computer): the drawing sits to the right of the title instead, full size
+    + '@media (min-width:761px){.vgrid .vt.sz-hero:has(.vLinks) .art,.vgrid .vt.sz-band:has(.vLinks) .art,.vgrid .vt.sz-m:has(.vLinks) .art{left:auto;right:0;width:62%;height:100%}}'
     + '.vgrid .capRow .label{flex-shrink:0;min-width:0}'
     + '.vgrid .hit{position:absolute;inset:0;z-index:7;display:block;border:0;padding:0;margin:0;background:transparent;cursor:pointer;border-radius:inherit}'
     + '.vgrid .hit:focus-visible{outline:2px solid var(--mint);outline-offset:2px}'
