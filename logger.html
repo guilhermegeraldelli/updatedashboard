@@ -651,6 +651,13 @@
     border-radius:50%;display:grid;place-items:center;transition:color .2s,background .2s}
   .rc-x svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
   .rc-x:hover{color:var(--fg);background:rgba(255,255,255,.05)}
+  /* 🔔 rest-over notification: outline = off, filled mint = on */
+  .rc-bell{flex:none;width:30px;height:30px;border:none;background:transparent;color:var(--muted);cursor:pointer;border-radius:8px;display:grid;place-items:center;padding:0}
+  .rc-bell svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+  .rc-bell:hover{color:var(--fg);background:rgba(255,255,255,.05)}
+  .rc-bell.on{color:var(--mint)}
+  .rc-bell.on svg{fill:currentColor;fill-opacity:.25}
+  .rc-bell.busy{opacity:.5;pointer-events:none}
   .rc-ask{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:7px;
     background:rgba(110,231,183,.06);border:1px solid rgba(110,231,183,.34);color:var(--mint);
     font-family:var(--serif);font-style:italic;font-size:14px;padding:8px 12px;border-radius:999px;
@@ -899,6 +906,7 @@
     <div class="rc-ex" id="rcLiftName">Lift</div>
   </div>
   <button class="rc-step" id="rcPlus" aria-label="15 seconds more">+15</button>
+  <button class="rc-bell" id="rcBell" aria-label="Notify me when rest is over" title="Notify me when rest is over"><svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/></svg></button>
   <button class="rc-x" id="rcDismiss" aria-label="Dismiss rest timer"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
 </div>
 <!-- @episode-end:rest-timer -->
@@ -1470,17 +1478,22 @@
 
   // @episode-start:rest-timer
   // EP4: the rest coach. Log a set and a rest clock floats up, so the pause between
-  // sets becomes coaching time instead of doom-scrolling. It shows what you just did,
-  // what is next, and an Ask Claude pill that opens Claude already knowing this lift.
-  // Naive on purpose: it ticks with a plain interval, so on a locked phone it drifts.
-  // The hosted Vitality timer is wall-clock accurate (endsAt) and never drifts. This
-  // card lives OUTSIDE render(), so the list re-rendering never wipes it.
+  // sets becomes coaching time instead of doom-scrolling. This card lives OUTSIDE
+  // render(), so the list re-rendering never wipes it.
+  //
+  // Wall-clock accurate: the clock keeps the END TIME, not a ticking counter, so a
+  // locked phone or another app in front never makes it drift. Coming back shows the
+  // real time left, and the clock survives a reload (saved as restpush_timer_v1).
+  // With the 🔔 on, the server sends a push when rest is over (lock-screen banner,
+  // sound and vibration): see rcPush below and /api/rest-timer.
   const rcEl = document.getElementById('restCoach');
-  const RC_C = 201;                 // ring circumference, 2*pi*r with r=32
-  let rcInt = null, rcRemain = 0, rcTotal = 0, rcLift = null, rcSet = null, rcOver = false, rcHideT = null, rcFadeT = null;
+  const RC_KEY = 'restpush_timer_v1';   // restpush_* keys are per device: db.js never syncs them
+  let rcInt = null, rcEnds = 0, rcTotal = 0, rcLift = null, rcSet = null, rcOver = false, rcHideT = null, rcFadeT = null;
 
   const rcFmt = s => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
   const rcNext = lift => lift ? lift.sets.find(s => !s.done && !s.failed) : null;
+  const rcLeft = () => Math.max(0, Math.ceil((rcEnds - Date.now()) / 1000));
+  const PT = () => window.dashLang === 'pt';
 
   function rcAskPrompt(lift, set){
     const u = uLabel(lift.perHand);
@@ -1499,47 +1512,197 @@
     document.getElementById('rcLiftName').textContent = rcLift.name;
     const t = document.getElementById('rcTime');
     if (rcOver){ rcEl.classList.add('go'); t.textContent = 'GO'; }
-    else { rcEl.classList.remove('go'); t.textContent = rcFmt(rcRemain); }
+    else { rcEl.classList.remove('go'); t.textContent = rcFmt(rcLeft()); }
   }
-  function rcTick(){ rcRemain -= 1; if (rcRemain <= 0 && !rcOver) rcFinish(); rcPaint(); }
-  function rcFinish(){
-    rcOver = true; clearInterval(rcInt); rcInt = null;
-    if (navigator.vibrate){ try { navigator.vibrate([40, 60, 40]); } catch(e){} }
+  function rcTick(){
+    if (!rcLift) return;
+    if (!rcOver && Date.now() >= rcEnds) rcFinish(Date.now() - rcEnds > 2500);  // ended while away: no beep
+    rcPaint();
+  }
+  function rcSave(){
+    try { localStorage.setItem(RC_KEY, JSON.stringify({ ends: rcEnds, total: rcTotal, lift: rcLift.id, set: rcLift.sets.indexOf(rcSet), day: DATA.activeDayId })); } catch(e){}
+  }
+  function rcForget(){ try { localStorage.removeItem(RC_KEY); } catch(e){} }
+
+  // in the app when it ends: a short chime + a buzz where the phone allows it
+  // (iPhone web apps can't vibrate; the push notification does that when you're away)
+  let rcAudio = null;
+  function rcUnlockAudio(){
+    try {
+      if (!rcAudio) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) rcAudio = new AC(); }
+      if (rcAudio && rcAudio.state === 'suspended') rcAudio.resume();
+    } catch(e){}
+  }
+  function rcChime(){
+    try {
+      if (!rcAudio) return;
+      const t0 = rcAudio.currentTime;
+      [0, 0.18, 0.36].forEach((d, i) => {
+        const o = rcAudio.createOscillator(), g = rcAudio.createGain();
+        o.type = 'sine'; o.frequency.value = i === 2 ? 1320 : 880;
+        g.gain.setValueAtTime(0.0001, t0 + d);
+        g.gain.exponentialRampToValueAtTime(0.25, t0 + d + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + d + 0.16);
+        o.connect(g); g.connect(rcAudio.destination); o.start(t0 + d); o.stop(t0 + d + 0.18);
+      });
+    } catch(e){}
+  }
+  function rcFinish(quiet){
+    rcOver = true; clearInterval(rcInt); rcInt = null; rcForget();
+    if (!quiet){
+      rcChime();
+      if (navigator.vibrate){ try { navigator.vibrate([200, 100, 200]); } catch(e){} }
+    }
     clearTimeout(rcHideT); rcHideT = setTimeout(rcDismiss, 6000);
   }
+  function rcShow(){
+    clearTimeout(rcHideT); clearTimeout(rcFadeT);
+    document.body.classList.add('rc-open');
+    rcEl.hidden = false; rcEl.classList.remove('go');
+    requestAnimationFrame(() => rcEl.classList.add('on'));
+    rcBellPaint();
+  }
+  function rcRun(){ clearInterval(rcInt); rcInt = setInterval(rcTick, 250); rcPaint(); }
   function restCoachStart(lift, set){
     if (!rcEl) return;
     if (isWarm(set)) return;                    // a warm-up set has no rest
     const restSec = restOf(lift);
     if (restSec <= 0){ rcDismiss(); return; }   // rest turned off: no timer, no card
+    rcUnlockAudio();                            // this tap lets the chime play later
     rcLift = lift; rcSet = set; rcOver = false;
-    rcTotal = restSec; rcRemain = rcTotal;
-    clearInterval(rcInt); clearTimeout(rcHideT); clearTimeout(rcFadeT);
-    document.body.classList.add('rc-open');
-    rcEl.hidden = false; rcEl.classList.remove('go');
-    requestAnimationFrame(() => rcEl.classList.add('on'));
-    rcPaint();
-    rcInt = setInterval(rcTick, 1000);
+    rcTotal = restSec; rcEnds = Date.now() + restSec * 1000;
+    rcSave(); rcShow(); rcRun();
+    rcPush.schedule();
   }
   function rcAdd(delta){
     if (!rcLift) return;
-    if (rcOver){ rcOver = false; clearTimeout(rcHideT); if (!rcInt) rcInt = setInterval(rcTick, 1000); }
-    rcTotal  = Math.max(1, rcTotal + delta);
-    rcRemain = Math.max(1, rcRemain + delta);
-    rcPaint();
+    rcUnlockAudio();
+    const base = rcOver ? Date.now() : rcEnds;
+    rcOver = false; clearTimeout(rcHideT);
+    rcEnds = Math.max(Date.now() + 1000, base + delta * 1000);
+    rcTotal = Math.max(1, rcTotal + delta);
+    rcSave(); rcRun();
+    rcPush.schedule();
   }
   function rcDismiss(){
+    if (rcLift && !rcOver) rcPush.cancel();     // stopped early: no notification
     clearInterval(rcInt); rcInt = null; clearTimeout(rcHideT); clearTimeout(rcFadeT);
+    rcForget();
     document.body.classList.remove('rc-open');
     if (rcEl){ rcEl.classList.remove('on'); rcFadeT = setTimeout(() => { rcEl.hidden = true; rcEl.classList.remove('go'); }, 300); }
     rcLift = null; rcSet = null; rcOver = false;
   }
   // if the set the coach is showing gets reset, the coach is stale: drop it.
   function rcOnSetReset(set){ if (rcSet && rcSet === set) rcDismiss(); }
+
+  // back from the lock screen / another app / a reload: the clock shows the real time
+  function rcRestore(){
+    if (!rcEl || rcLift) return;
+    let st = null; try { st = JSON.parse(localStorage.getItem(RC_KEY) || 'null'); } catch(e){}
+    if (!st || !st.ends) return;
+    const lift = (st.day === DATA.activeDayId ? LIFTS : []).find(l => l.id === st.lift);
+    if (!lift || Date.now() - st.ends > 60000){ rcForget(); return; }   // gone, or long over
+    rcLift = lift; rcSet = lift.sets[st.set] || null; rcTotal = st.total || 0; rcEnds = st.ends; rcOver = false;
+    rcShow();
+    if (Date.now() >= rcEnds){ rcFinish(true); rcPaint(); } else rcRun();
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) rcTick(); });
+  window.addEventListener('pageshow', () => rcTick());
+
+  /* ---- 🔔 the rest-over push (Web Push; on iPhone only from the Home Screen app, iOS 16.4+) ---- */
+  const rcPush = (function(){
+    const SUB = 'restpush_sub_v1', DEV = 'restpush_device_v1';
+    // the Logger usually runs inside the Training group page: use the top page's
+    // service worker / permission APIs (same site), which iPhone handles best
+    const W = (() => { try { return window.top && window.top.location.origin === location.origin ? window.top : window; } catch(e){ return window; } })();
+    const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const standalone = () => { try { return W.navigator.standalone === true || W.matchMedia('(display-mode: standalone)').matches; } catch(e){ return false; } };
+    const supported = () => { try { return 'serviceWorker' in W.navigator && 'PushManager' in W && 'Notification' in W; } catch(e){ return false; } };
+    const sub = () => { try { return JSON.parse(localStorage.getItem(SUB) || 'null'); } catch(e){ return null; } };
+    const on = () => { try { return !!sub() && W.Notification.permission === 'granted'; } catch(e){ return false; } };
+    function dev(){
+      let d = localStorage.getItem(DEV);
+      if (!d){ d = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + '-' + Math.random().toString(36).slice(2)).replace(/[^a-z0-9-]/gi, ''); localStorage.setItem(DEV, d); }
+      return d;
+    }
+    async function call(body){
+      const S = window.DASH_SUPA;
+      const h = window.PatronAuth && S ? await window.PatronAuth.headers(S.key) : { 'Content-Type': 'application/json' };
+      return fetch('/api/rest-timer', { method: 'POST', headers: h, body: JSON.stringify(body), keepalive: true });
+    }
+    const u8 = (b64) => { const s = atob(b64.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((b64.length + 3) % 4)); return Uint8Array.from(s, c => c.charCodeAt(0)); };
+    const say = (en, pt) => alert(PT() ? pt : en);
+
+    async function enable(){
+      if (!supported()){
+        if (isIOS && !standalone()) say('On iPhone the rest notification works in the Home Screen app: in Safari tap Share → Add to Home Screen, open the dashboard from that icon and tap 🔔 again. (iOS 16.4 or newer.)',
+          'No iPhone o aviso de descanso funciona no app da Tela de Início: no Safari toque em Compartilhar → Adicionar à Tela de Início, abra o painel por esse ícone e toque no 🔔 de novo. (iOS 16.4 ou mais novo.)');
+        else say('This browser cannot receive notifications.', 'Este navegador não recebe notificações.');
+        return false;
+      }
+      const perm = await W.Notification.requestPermission();     // first thing in the tap
+      if (perm !== 'granted'){
+        say('Notifications are blocked. Allow them in Settings → Notifications for this app, then tap 🔔 again.',
+          'As notificações estão bloqueadas. Permita em Ajustes → Notificações para este app e toque no 🔔 de novo.');
+        return false;
+      }
+      try {
+        const reg = await W.navigator.serviceWorker.register('/sw.js');
+        await W.navigator.serviceWorker.ready;
+        const kr = await fetch('/api/rest-timer', { cache: 'no-store' });
+        const kj = await kr.json();
+        if (!kr.ok || !kj.publicKey) throw new Error(kj.error || 'no key');
+        let s = await reg.pushManager.getSubscription();
+        if (s && s.options && s.options.applicationServerKey){
+          const cur = btoa(String.fromCharCode(...new Uint8Array(s.options.applicationServerKey))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+          if (cur !== kj.publicKey){ await s.unsubscribe(); s = null; }
+        }
+        if (!s) s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: u8(kj.publicKey) });
+        localStorage.setItem(SUB, JSON.stringify(s.toJSON()));
+        // one push right now, so you see it works
+        const r = await call({ action: 'test', sub: s.toJSON(), title: PT() ? 'Aviso de descanso ligado' : 'Rest notification on',
+          body: PT() ? 'Quando o descanso acabar você recebe um aviso como este.' : 'When rest is over you will get a notification like this one.' });
+        if (r.status === 401) say('Sign in to the dashboard first.', 'Entre no painel primeiro.');
+        return true;
+      } catch(e){
+        say('Could not turn on notifications: ' + (e && e.message || e), 'Não deu para ligar as notificações: ' + (e && e.message || e));
+        return false;
+      }
+    }
+    function off(){ try { localStorage.removeItem(SUB); } catch(e){} cancel(); }
+    function schedule(){
+      if (!on() || !rcLift || rcOver) return;
+      const next = rcNext(rcLift);
+      const title = PT() ? 'Descanso acabou' : 'Rest over';
+      const body = rcLift.name + (next ? (PT() ? ' · hora da próxima série' : ' · time for your next set') : (PT() ? ' · próximo exercício' : ' · on to the next lift'));
+      call({ action: 'schedule', id: dev(), endsAt: rcEnds, sub: sub(), title, body, url: '/group.html?g=training#logger' }).catch(() => {});
+    }
+    function cancel(){ if (!localStorage.getItem(DEV)) return; call({ action: 'cancel', id: dev() }).catch(() => {}); }
+    return { enable, off, schedule, cancel, on, supported };
+  })();
+
+  function rcBellPaint(){
+    const b = document.getElementById('rcBell'); if (!b) return;
+    const isOn = rcPush.on();
+    b.classList.toggle('on', isOn);
+    const lbl = isOn ? (PT() ? 'Aviso de fim do descanso ligado (toque para desligar)' : 'Rest-over notification on (tap to turn off)')
+                     : (PT() ? 'Avisar quando o descanso acabar' : 'Notify me when rest is over');
+    b.title = lbl; b.setAttribute('aria-label', lbl);
+  }
+
   if (rcEl){
     document.getElementById('rcDismiss').onclick = rcDismiss;
     document.getElementById('rcMinus').onclick = () => rcAdd(-15);
     document.getElementById('rcPlus').onclick = () => rcAdd(15);
+    document.getElementById('rcBell').onclick = async (e) => {
+      const b = e.currentTarget;
+      if (rcPush.on()){ rcPush.off(); rcBellPaint(); return; }
+      b.classList.add('busy');
+      const ok = await rcPush.enable();
+      b.classList.remove('busy'); rcBellPaint();
+      if (ok) rcPush.schedule();               // the clock already running gets its push too
+    };
+    setTimeout(rcRestore, 0);
   }
   // @episode-end:rest-timer
 

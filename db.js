@@ -66,6 +66,7 @@ window.PatronDB = (function () {
       || k === 'finance_fx_v1' || k === 'finance_cdi_v1'  // finance rate + CDI caches, per device
       || k === 'peak_schedule_v1'               // schedule is regenerated from the file (seed) — never sync stale tasks
       || k === 'po_sched_purged'                // per-device flag for the one-time cloud schedule purge
+      || k.indexOf('restpush_') === 0           // rest-timer push subscription + clock: per device
       || k.indexOf('patron_hydrated_') === 0
       || k.indexOf('patron_initreload_') === 0
       || k.indexOf('patron_snapadopt_') === 0;
