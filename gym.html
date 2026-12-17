@@ -3702,6 +3702,10 @@ img, video, canvas, svg { max-width: 100%; }
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) pcFlushPushOnUnload();
   });
+  // the Logger (another tab or frame) writes sets here as you log them: show them now
+  window.addEventListener('storage', (e) => {
+    if (e.key && /^po_coach_(v1|workout_done|workout_meta)$/.test(e.key)) { clearTimeout(window.__pcLgT); window.__pcLgT = setTimeout(pcRerender, 150); }
+  });
 })();
 </script>
 

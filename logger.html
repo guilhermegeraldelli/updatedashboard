@@ -998,7 +998,7 @@
     saveLog();
     return LIFTS;
   }
-  function saveLog(){ try { localStorage.setItem(STORE2, JSON.stringify(DATA)); } catch(e){} }
+  function saveLog(){ try { localStorage.setItem(STORE2, JSON.stringify(DATA)); } catch(e){} liveGymSoon(); }
   // Rest between working sets: your default (Settings, synced with DATA) unless a
   // lift has its own (tune). Warm-up sets never start a rest.
   const defaultRest = () => (DATA && isFinite(DATA.defaultRest)) ? DATA.defaultRest : 150;
@@ -2071,7 +2071,10 @@
     durMs = wkEnd(totalSets);
     saveLog(); render();
     showCelebration(lifts, totalSets, prs, durMs);
-    storeInGym({ day: activeDay().name, date: offsetDate(0), at: new Date().toISOString(), start: wkStartIso, durMs: durMs || 0, lifts: toGym });
+    const liveId = DATA.liveId, liveDate = DATA.liveDate, liveAt = DATA.liveAt;
+    delete DATA.liveId; delete DATA.liveAt; delete DATA.liveDate; saveLog();
+    clearTimeout(liveGymT); liveGymSig = JSON.stringify([activeDay().name, []]);
+    storeInGym({ day: activeDay().name, date: liveDate || offsetDate(0), at: new Date().toISOString(), start: wkStartIso || liveAt || null, durMs: durMs || 0, lifts: toGym, live: liveId || undefined });
   }
   function showCelebration(lifts, totalSets, prs, durMs){
     const cele = document.getElementById('cele');
@@ -3017,6 +3020,10 @@
     st.days = Array.isArray(st.days) ? st.days : [];
     st.logs = (st.logs && typeof st.logs === 'object') ? st.logs : {};
     const toLb = st.units === 'lb';
+    // a live session replaces what it sent before (each logged set updates the Gym tab)
+    if (w.live) Object.keys(st.logs).forEach(id => {
+      if (Array.isArray(st.logs[id])) st.logs[id] = st.logs[id].filter(e => !e || e.lg !== w.live);
+    });
     const dkey = String(w.day).trim().toLowerCase();
     let day = st.days.find(d => String(d.name).trim().toLowerCase() === dkey);
     let n = 0;
@@ -3034,20 +3041,27 @@
       const list = st.logs[ex.id] = Array.isArray(st.logs[ex.id]) ? st.logs[ex.id] : [];
       l.sets.forEach(s => {
         const wt = toLb ? Math.round(s.weight / 0.45359237 * 2) / 2 : s.weight;
-        list.push({ date: w.at, reps: s.reps, weight: wt }); n++;
+        list.push(Object.assign({ date: w.at, reps: s.reps, weight: wt }, w.live ? { lg: w.live } : {})); n++;
       });
     });
-    if (n && done) done[w.date] = w.at;
+    if (n && done && !w.partial) done[w.date] = w.at;
     return n;
   }
   // the Gym tab's one-line summary (name · time · sets) reads this
   function applyWorkoutMeta(meta, w, n){
-    if (!meta || !n) return;
-    const prev = meta[w.date];
+    if (!meta || (!n && !w.live)) return;
+    let prev = meta[w.date];
+    if (prev && w.live && prev.liveId === w.live){       // take back what this live session added before
+      const sets = (prev.sets || 0) - (prev.liveN || 0);
+      prev = sets > 0 ? { day: prev.day, start: prev.baseStart || prev.start, end: prev.baseEnd || prev.end, durMs: Math.max(0, (prev.durMs || 0) - (prev.liveDur || 0)), sets } : null;
+    }
+    if (!n){ if (prev) meta[w.date] = prev; else delete meta[w.date]; return; }
     const start = w.start || w.at;
-    meta[w.date] = prev
+    const next = prev
       ? { day: prev.day || w.day, start: prev.start < start ? prev.start : start, end: w.at, durMs: (prev.durMs || 0) + (w.durMs || 0), sets: (prev.sets || 0) + n }
       : { day: w.day, start, end: w.at, durMs: w.durMs || 0, sets: n };
+    if (w.live && w.partial) Object.assign(next, { liveId: w.live, liveN: n, liveDur: w.durMs || 0, baseStart: prev ? prev.start : null, baseEnd: prev ? prev.end : null });
+    meta[w.date] = next;
   }
   async function pushWorkoutToGymCloud(w){
     const S = window.DASH_SUPA; if (!S) return false;
@@ -3072,25 +3086,58 @@
     for (const w of q){ let ok = false; try { ok = await pushWorkoutToGymCloud(w); } catch(e){} if (!ok) left.push(w); }
     try { if (left.length) localStorage.setItem(GYM_QUEUE, JSON.stringify(left)); else localStorage.removeItem(GYM_QUEUE); } catch(e){}
   }
+  // Every logged set goes to the Gym tab right away (its history, stats and trend),
+  // not only at Finish workout. The session carries an id (DATA.liveId); each update
+  // replaces what that id sent before, so nothing doubles, and Finish replaces it too.
+  var liveGymT = null, liveGymSig = null;   // var: saveLog() runs during boot, before this line
+  function liveGymSoon(){ clearTimeout(liveGymT); liveGymT = setTimeout(liveGymNow, 1200); }
+  function liveWorkoutNow(){
+    const lifts = [];
+    LIFTS.filter(l => !l.hidden).forEach(lift => {
+      const top = workSets(lift).filter(s => s.done && !s.failed);
+      if (top.length) lifts.push({ name: lift.name, targetReps: lift.targetReps, weight: lift.weight, sets: top.map(s => ({ weight: s.weight, reps: s.reps })) });
+    });
+    return lifts;
+  }
+  function liveGymNow(){
+    if (!DATA) return;
+    const lifts = liveWorkoutNow();
+    const sig = JSON.stringify([activeDay().name, lifts]);
+    if (sig === liveGymSig) return;                 // nothing changed since the last send (re-sending is harmless: it replaces)
+    liveGymSig = sig;
+    if (!lifts.length && !DATA.liveId) return;
+    if (!DATA.liveId){
+      DATA.liveId = 'lg' + Date.now().toString(36);
+      DATA.liveAt = new Date().toISOString(); DATA.liveDate = offsetDate(0);
+      try { localStorage.setItem(STORE2, JSON.stringify(DATA)); } catch(e){}
+    }
+    storeInGym({ day: activeDay().name, date: DATA.liveDate || offsetDate(0), at: DATA.liveAt || new Date().toISOString(),
+      start: DATA.active ? DATA.active.start : null, durMs: 0, lifts, live: DATA.liveId, partial: true });
+  }
+
   function storeInGym(w){
-    if (!w.lifts.length) return;
+    if (!w.lifts.length && !w.live) return;
     let n = 0;
     try {                                         // this device's copy (the dashboard reminder reads it too)
       const st = JSON.parse(localStorage.getItem('po_coach_v1') || 'null');
       const done = JSON.parse(localStorage.getItem('po_coach_workout_done') || '{}') || {};
       if (st){ n = applyWorkoutToGym(st, done, w); localStorage.setItem('po_coach_v1', JSON.stringify(st)); }
       else n = w.lifts.reduce((a, l) => a + l.sets.length, 0);
-      if (n){ done[w.date] = w.at; localStorage.setItem('po_coach_workout_done', JSON.stringify(done));
-        const meta = JSON.parse(localStorage.getItem('po_coach_workout_meta') || '{}') || {}; applyWorkoutMeta(meta, w, n); localStorage.setItem('po_coach_workout_meta', JSON.stringify(meta)); }
+      if (n && !w.partial){ done[w.date] = w.at; localStorage.setItem('po_coach_workout_done', JSON.stringify(done)); }
+      if (n || w.live){ const meta = JSON.parse(localStorage.getItem('po_coach_workout_meta') || '{}') || {}; applyWorkoutMeta(meta, w, n); localStorage.setItem('po_coach_workout_meta', JSON.stringify(meta)); }
     } catch(e){}
-    const q = gymQueue(); q.push(w);
+    const q = gymQueue().filter(x => !w.live || x.live !== w.live);   // the newest copy of a live session replaces older ones
+    q.push(w);
     try { localStorage.setItem(GYM_QUEUE, JSON.stringify(q)); } catch(e){}
+    if (w.partial){ flushGymQueue(); return; }      // a set as you log it: no toast
     flushGymQueue().then(() => {
       const sent = !gymQueue().length;
       lgToast(sent ? wkT('Saved to the Gym tab') + ' &middot; <b>' + n + '</b> ' + esc(wkT(n === 1 ? 'set' : 'sets'))
                    : wkT('Saved here. The Gym tab gets it when you are back online.'));
     });
   }
+
+  setTimeout(liveGymNow, 1500);   // sets logged before this page opened (or before this update) reach the Gym tab too
 
   // @episode-start:logger
   // bottom actions + boot
