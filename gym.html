@@ -1778,7 +1778,23 @@ img, video, canvas, svg { max-width: 100%; }
     if (!ex) { ex = f[0]; state.currentEx = ex.id; saveState(); }
     return ex;
   }
-  function getLogs() { return (state.logs[state.currentEx] || []).slice(); }
+  // One history per exercise, whatever day it sits in: the same lift in Upper A
+  // and Upper B (same name) shares its sets, stats, trend and next-session advice.
+  // Each entry remembers where it is stored (_src, _i) so deleting one still works.
+  const exKey = (ex) => String((ex && ex.name) || '').trim().toLowerCase();
+  function sameExIds(id) {
+    const ex = (state.exercises || []).find(e => e.id === id);
+    if (!ex) return [id];
+    const k = exKey(ex);
+    return state.exercises.filter(e => exKey(e) === k).map(e => e.id);
+  }
+  function getLogs() {
+    const out = [];
+    sameExIds(state.currentEx).forEach(id => (state.logs[id] || []).forEach((l, i) => {
+      if (l) out.push(Object.assign({}, l, { _src: id, _i: i }));
+    }));
+    return out.sort((a, b) => new Date(a.date) - new Date(b.date));
+  }
 
   // Prescription engine — "what should I do next session?"
   // Upgrade trigger: hits CONFIG.upgradeAtReps (default 8) OR the
@@ -1975,22 +1991,22 @@ img, video, canvas, svg { max-width: 100%; }
       const d = new Date(l.date);
       const dStr = d.getDate() + '/' + (d.getMonth() + 1);   // day/month
       const setStr = ex.bw ? (l.reps + ' reps') : (l.weight + unit() + ' × ' + l.reps);
-      const origIdx = logs.length - 1 - i; // index in the saved (oldest-first) list
       return '<div class="po-hist-row">'
         + '<div class="po-hist-date">' + dStr + '</div>'
         + '<div class="po-hist-set">' + setStr + '</div>'
-        + '<button class="po-hist-del" data-idx="' + origIdx + '" aria-label="Delete">×</button>'
+        + '<button class="po-hist-del" data-src="' + escape(l._src) + '" data-idx="' + l._i + '" aria-label="Delete">×</button>'
         + '</div>';
     }).join('');
     wrap.querySelectorAll('.po-hist-del').forEach(b => {
       b.addEventListener('click', () => {
         if (!confirm('Delete this log?')) return;
         const origIdx = parseInt(b.dataset.idx, 10);
-        const arr = state.logs[state.currentEx] || [];
+        const src = b.dataset.src || state.currentEx;
+        const arr = state.logs[src] || [];
         if (!(origIdx >= 0 && origIdx < arr.length)) return;
-        arr.splice(origIdx, 1);   // exactly the row that was clicked
-        if (!arr.length) delete state.logs[state.currentEx];
-        else state.logs[state.currentEx] = arr;
+        arr.splice(origIdx, 1);   // exactly the row that was clicked (in whichever day stores it)
+        if (!arr.length) delete state.logs[src];
+        else state.logs[src] = arr;
         saveState(); renderAll();
       });
     });
@@ -2068,8 +2084,10 @@ img, video, canvas, svg { max-width: 100%; }
   // set vs the previous one (last 90 days). PRs (weight/rep gains) listed first.
   function liftTickerData() {
     const now = Date.now(), cutoff = now - 90 * 86400000, out = [];
+    const seenNames = new Set();
     (state.exercises || []).forEach(ex => {
-      const logs = ((state.logs && state.logs[ex.id]) || [])
+      if (seenNames.has(exKey(ex))) return; seenNames.add(exKey(ex));
+      const logs = [].concat(...sameExIds(ex.id).map(id => (state.logs && state.logs[id]) || []))
         .filter(l => l && typeof l.weight === 'number' && typeof l.reps === 'number' && l.date);
       if (logs.length < 2) return;
       logs.sort((a, b) => new Date(a.date) - new Date(b.date));
