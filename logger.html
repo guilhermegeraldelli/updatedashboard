@@ -80,7 +80,10 @@
   .exThumb:has(.exThumbImg){background:#fff;padding:0;overflow:hidden}
   .exThumbImg{width:100%;height:100%;object-fit:cover;display:block}
   .ex-stage.ex-stageGif{background:#fff}
-  .ex-gif{width:100%;height:100%;object-fit:contain;display:block}
+  /* the GIFs are 180×180: shown near their own size they stay sharp; stretched to the
+     whole sheet they blur. The white panel keeps the stage size, the GIF sits in it. */
+  .ex-stage.ex-stageGif{aspect-ratio:auto;height:auto;padding:14px 0}
+  .ex-gif{width:min(240px,70vw);height:auto;aspect-ratio:1/1;object-fit:contain;display:block;margin:0 auto}
   .ex-stage{background:rgba(255,255,255,.03);border:1px solid var(--rule);border-radius:16px;aspect-ratio:1/1;margin:14px 0 12px;display:grid;place-items:center;overflow:hidden}
   .ex-stage svg{width:94%;height:94%;display:block}
   .ex-mus{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
