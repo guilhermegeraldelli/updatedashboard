@@ -462,7 +462,10 @@
   }
   // lifts pinned to one entry, chosen by eye from reference pictures: the closest
   // look wins over the closest name
+  // [name pattern, entry, unless, muscles if the move works them differently]
   const PINNED = [
+    // JM press on the inner chest press machine: elbows down, pressing forward, so triceps lead
+    [/\bjm press/, 'machine inner chest press', null, ['triceps', 'chest', 'fdelt']],
     [/bayesian/, 'cable one arm curl'],
     [/\bv\s?(grip|bar|handle)|triangle|triangulo/, 'cable low seated row'],
     [/lateral raise/, 'lever lateral raise', /rear|front|cable|band|landmine|lying|incline/],
@@ -476,7 +479,7 @@
     const en = toEn(name);
     const pin = PINNED.find(p => p[0].test(en) && !(p[2] && p[2].test(en)));
     const pinned = pin && DB.find(d => d.name === pin[1]);
-    if (pinned) return (lookCache[key] = pinned);
+    if (pinned) return (lookCache[key] = pin[3] ? Object.assign({}, pinned, { pinMus: pin[3] }) : pinned);
     const q = norm(name), qs = new Set(q), parts = GROUP_PARTS[group];
     let best = null, bestScore = 0;
     DB.forEach(d => {
@@ -495,6 +498,7 @@
     [/forearm|wrist|grip/i, 'forearms'], [/^abs$|abdominal|core|oblique|lower abs/i, 'abs'], [/quad/i, 'quads'], [/glute|abductor/i, 'glutes'],
     [/hamstring/i, 'hams'], [/calves|calf|soleus/i, 'calves'], [/delt|shoulder/i, 'fdelt']];
   function dbMuscles(rec, liftName) {
+    if (rec.pinMus) return rec.pinMus.slice();
     const out = [];
     const put = m => { const w = DB_MUSCLE.find(x => x[0].test(m)); let k = w && w[1]; if (!k) return;
       // "delts" alone: which head depends on the move
