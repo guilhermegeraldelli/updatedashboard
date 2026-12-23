@@ -1941,9 +1941,12 @@ function ordersViewHtml() {
     + '<button type="button" class="quickAddBtn" data-act="addOrder"' + (needsAccount ? ' disabled' : '') + '>' + (isBought ? '− Log purchase' : '+ Add order') + '</button></div>'
     + '<div class="addPreview ' + (prev.cls === 'warn' ? 'warn' : prev.cls === 'bad' ? 'bad' : '') + '" id="orderPreview">' + esc(prev.text) + '</div></div>';
 
-  // most recent first: when it was bought (or logged, for one still on the way)
+  // most recent first, by day: when it was bought (or logged, for one still on
+  // the way). Purchases logged with a date all sit at noon of that day, so within
+  // a day the one logged later comes first, the way the bank's app lists them.
   const when = o => o.deductedAt || o.ts || 0;
-  const sorted = state.orders.slice().sort((a, b) => when(b) - when(a));
+  const sorted = state.orders.map((o, i) => ({ o, i, day: isoDay(new Date(when(o))) }))
+    .sort((a, b) => b.day.localeCompare(a.day) || when(b.o) - when(a.o) || b.i - a.i).map(x => x.o);
   let list;
   if (state.orders.length === 0) list = '<div class="emptyState"><div class="emptyTitle">Nothing on the way.</div><div class="emptyBody">Log an order above. Pick the account it comes out of and the expected arrival date. The dashboard will show what % of your net worth it costs.</div></div>';
   else list = sorted.map(o => orderCardHtml(o, netWorth)).join('');
