@@ -11,7 +11,7 @@
 <script src="i18n.js"></script>
 <link rel="stylesheet" href="pagehead.css?v=1">
 <script src="sync.js?v=2" data-own="logger"></script>
-<script src="exercise-anim.js?v=2"></script>
+<script src="exercise-anim.js?v=3"></script>
 <!--
   THE LIVING LOGGER. One self-contained file that grows one episode at a time.
   Each feature lives inside a marked region a factory script can cut on its own:
@@ -85,6 +85,9 @@
   .ex-dot{width:8px;height:8px;border-radius:50%;background:#f59595} .ex-chip.pri .ex-dot{background:#ef4444}
   .ex-foot{display:flex;justify-content:space-between;align-items:center;gap:10px} .ex-foot .btn-ghost{white-space:nowrap;flex:none}
   .ex-note{font-size:12px;color:var(--muted-strong)}
+  .ex-steps{margin:0 0 8px;padding-left:20px;font-size:13px;line-height:1.5;color:var(--fg);max-height:180px;overflow:auto}
+  .ex-steps li{margin-bottom:5px}
+  .ex-src{font-size:11px;color:var(--muted-strong);margin-bottom:14px}
   .lift-x{flex:none;background:none;border:none;color:var(--muted);cursor:pointer;padding:5px;border-radius:8px;opacity:.5;transition:color .2s,opacity .2s,background .2s}
   .lift-x:hover{color:var(--rose);opacity:1;background:rgba(224,118,123,.08)}
   .lift-x svg{width:17px;height:17px;display:block;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}
@@ -1301,7 +1304,7 @@
     const starAmt = armed && !goalMet ? bumpLabel(bump, lift.perHand) : '';
     el.innerHTML =
       '<div class="lift-head">' +
-        (window.ExAnim ? '<button class="exThumb" type="button" aria-label="See how it moves" title="See how it moves">' + ExAnim.svg(lift.name, exOpts(lift)) + '</button>'
+        (window.ExAnim ? '<button class="exThumb" type="button" aria-label="See how it moves" title="See how it moves" data-n="' + esc(lift.name) + '" data-o="' + esc(JSON.stringify(exOpts(lift))) + '">' + ExAnim.svg(lift.name, exOpts(lift)) + '</button>'
           : '<span class="glyph" aria-hidden="true">' + SVG(GLYPH[lift.muscle] || GLYPH.chest) + '</span>') +
         '<span class="lift-name" title="Tap to rename">' + esc(lift.name) + '</span>' +
         '<button class="lift-pen" type="button" aria-label="Rename" title="Rename">' + SVG('<path d="M17 3l4 4L8 20l-5 1 1-5z"/>') + '</button>' +
@@ -1812,14 +1815,27 @@
     const f = libByName[lift.name] || (lift.libKey ? libByKey[lift.libKey] : null);
     return { muscles: f ? f.muscles : '', group: (f && f.group) || lift.muscle, equip: f ? f.equip : '' };
   }
+  // the exercise database (muscles and steps for 1,324 lifts) loads once in the
+  // background; when it lands, the stills redraw with its muscles
+  const EX_DATA = 'exercise-data.json?v=1';
+  if (window.ExAnim) ExAnim.loadData(EX_DATA).then(db => {
+    if (!db) return;
+    document.querySelectorAll('.exThumb[data-n]').forEach(b => { try { b.innerHTML = ExAnim.svg(b.dataset.n, JSON.parse(b.dataset.o || '{}')); } catch(e){} });
+  });
   function openMove(lift){
     if (!window.ExAnim) return;
-    const opts = exOpts(lift), inf = ExAnim.info(lift.name, opts);
+    if (!ExAnim.ready()){ ExAnim.loadData(EX_DATA).then(() => openMove(lift)); return; }
+    const opts = exOpts(lift), inf = ExAnim.info(lift.name, opts), det = ExAnim.details(lift.name, opts);
+    const steps = det && det.steps.length
+      ? '<ol class="ex-steps">' + det.steps.map(t => '<li>' + esc(t) + '</li>').join('') + '</ol>'
+        + '<div class="ex-src">Muscles and steps: “' + esc(det.name) + '”, exercises-dataset (MIT)</div>'
+      : '';
     openSheet(
       '<div class="sheet-eyebrow">How it moves</div>' +
       '<div class="sheet-title">' + esc(lift.name) + '</div>' +
       '<div class="ex-stage"></div>' +
       '<div class="ex-mus">' + inf.muscles.map(m => '<span class="ex-chip' + (m.primary ? ' pri' : '') + '"><span class="ex-dot"></span>' + esc(m.label) + '</span>').join('') + '</div>' +
+      steps +
       '<div class="ex-foot"><span class="ex-note">Red: the muscles it works. Brightest: the main one.</span><button class="btn-ghost" type="button" data-act="how">How to do it</button></div>'
     );
     ExAnim.play(sheet.querySelector('.ex-stage'), lift.name, opts);
