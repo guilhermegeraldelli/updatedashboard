@@ -787,6 +787,30 @@ if (state.currency !== 'EUR' || !state.eurDefault) { state.currency = 'EUR'; sta
 if (!state.nwClean1) { state.netWorthHistory = cleanNwHistory(state.netWorthHistory); state.nwClean1 = true; save(); }
 if (!state.nwClean2) { state.netWorthHistory = dropSpikes(cleanNwHistory(state.netWorthHistory)); state.nwClean2 = true; save(); }
 (state.activity || []).forEach(e => { if (!e.id) e.id = genId('act'); });
+// one-time: money that went out of a bank (spending) lives in Orders now, as a
+// purchase already deducted from that bank, so the balance stays the same. A
+// transfer into a Caixinha is not spending and stays where it is. The order's id
+// comes from the entry's, so two devices migrating at once make the same order.
+if (!state.outToOrders1) {
+  const isCaixinha = e => e.moveId || /^[→←] /.test(e.name || '');
+  const outs = (state.activity || []).filter(e => e.kind === 'out' && !isCaixinha(e));
+  const hist = state.netWorthHistory || [];
+  outs.forEach(e => {
+    const oid = 'ord_' + e.id;
+    if (state.orders.some(o => o.id === oid)) return;
+    const amountCHF = Math.abs(Number(e.deltaCHF) || 0);
+    const acct = state.accounts.find(a => a.id === e.accountId);
+    let nw = null; hist.forEach(p => { if (p.t <= e.ts) nw = p.v; });
+    if (nw == null && hist.length) nw = hist[0].v;
+    nw = nw != null ? nw + amountCHF : null; // what it was worth just before the spend
+    state.orders.push({ id: oid, name: e.name || 'Purchase', amountCHF, enteredAmount: e.enteredAmount != null ? e.enteredAmount : null, enteredCurrency: e.enteredCurrency || null,
+      fromAccountId: e.accountId || null, date: isoDay(new Date(e.ts)), ts: e.ts, deductedAt: e.ts,
+      pctAtDeduction: nw > 0 ? (amountCHF / nw) * 100 : null, deductedFromName: acct ? acct.name : null });
+  });
+  const moved = {}; outs.forEach(e => { moved[e.id] = true; });
+  state.activity = (state.activity || []).filter(e => !moved[e.id]);
+  state.outToOrders1 = true; save();
+}
 let rates = Object.assign({}, DEFAULT_RATES);
 
 /* ---- API keys / settings (stored only in this browser) ---- */
@@ -1649,7 +1673,6 @@ function flowEditHtml(e) {
       : '<input class="quickAddInput" type="text" placeholder="' + (d.dir === 'out' ? 'What for (e.g. Rent)' : 'From (e.g. Salary, Pix)') + '" value="' + esc(d.note) + '" data-draft="flowEdit.note" data-enter="saveFlow" />')
     + '<input class="quickAddInput" type="date" title="Date" value="' + esc(d.date) + '" max="' + todayIso() + '" data-draft="flowEdit.date" />'
     + '</div><div class="flowEditBtns">'
-    + (link ? '' : '<div class="modeSeg"><button type="button" class="modeBtn ' + (d.dir !== 'out' ? 'modeBtnActive' : '') + '" data-act="flowEditDir" data-dir="in">Money in</button><button type="button" class="modeBtn ' + (d.dir === 'out' ? 'modeBtnActive' : '') + '" data-act="flowEditDir" data-dir="out">Money out</button></div>')
     + '<button type="button" class="quickAddBtn" data-act="saveFlow">Save changes</button>'
     + '<button type="button" class="linkAction" data-act="cancelFlow">Cancel</button>'
     + '<button type="button" class="linkAction danger" data-act="delFlow" data-id="' + e.id + '">Delete</button></div></div>';
@@ -1693,24 +1716,24 @@ function activityRowHtml(e, ctx) {
   return '<div class="activityRow' + (editable ? ' activityRowEd' : '') + '"><span class="activityBar" style="background:' + (TYPE_COLORS[e.accountType] || TYPE_COLORS.other) + '"></span><div class="activityInfo"><div class="activityName">' + esc(e.name || '(unnamed)') + '</div><div class="activityMeta">' + (TYPE_LABELS[e.accountType] || 'Other') + ' · ' + kind + '</div></div>' + activityAmtHtml(e) + '<span class="activityDate">' + formatActivityDate(e.ts) + '</span>' + acts + '</div>';
 }
 
-/* ---- Money in / out panel ---- */
+/* ---- Money in panel (spending is logged in Orders) ---- */
 function flowPanelHtml() {
-  const d = ui.drafts.flow; const isOut = d.dir === 'out';
+  const d = ui.drafts.flow; d.dir = 'in';
   const banks = state.accounts.filter(a => a.type === 'bank');
   const ccy = d.ccy || state.currency;
-  const recent = state.activity.filter(e => e.kind === 'in' || e.kind === 'out').sort((a, b) => b.ts - a.ts).slice(0, 4);
+  const recent = state.activity.filter(e => e.kind === 'in').sort((a, b) => b.ts - a.ts).slice(0, 4);
   const body = !banks.length
-    ? '<div class="addPreview">Add a bank account below first, then log money coming in or going out of it.</div>'
+    ? '<div class="addPreview">Add a bank account below first, then log money coming into it.</div>'
     : '<div class="addGrid flowGrid">'
       + '<input class="quickAddInput" type="number" inputmode="decimal" step="0.01" min="0" placeholder="Amount" value="' + esc(d.amt) + '" data-draft="flow.amt" data-enter="addFlow" />'
       + '<select class="quickAddInput" data-draft="flow.ccy" title="Currency of the transfer">' + CURRENCIES.map(c => '<option value="' + c + '"' + (c === ccy ? ' selected' : '') + '>' + ccyLabel(c) + '</option>').join('') + '</select>'
-      + '<select class="quickAddInput ' + (!d.bank ? 'quickAddInputAlert' : '') + '" data-draft="flow.bank"><option value="">' + (isOut ? 'From which bank…' : 'Into which bank…') + '</option>' + banks.map(a => '<option value="' + a.id + '"' + (a.id === d.bank ? ' selected' : '') + '>' + esc(a.name) + ' · ' + esc(fmt(a.amountCHF)) + '</option>').join('') + '</select>'
-      + '<input class="quickAddInput" type="text" placeholder="' + (isOut ? 'What for (e.g. Rent)' : 'From (e.g. Salary, Pix)') + '" value="' + esc(d.note) + '" data-draft="flow.note" data-enter="addFlow" />'
+      + '<select class="quickAddInput ' + (!d.bank ? 'quickAddInputAlert' : '') + '" data-draft="flow.bank"><option value="">Into which bank…</option>' + banks.map(a => '<option value="' + a.id + '"' + (a.id === d.bank ? ' selected' : '') + '>' + esc(a.name) + ' · ' + esc(fmt(a.amountCHF)) + '</option>').join('') + '</select>'
+      + '<input class="quickAddInput" type="text" placeholder="From (e.g. Salary, Pix)" value="' + esc(d.note) + '" data-draft="flow.note" data-enter="addFlow" />'
       + '<input class="quickAddInput" type="date" title="Date" value="' + esc(d.date || todayIso()) + '" max="' + todayIso() + '" data-draft="flow.date" />'
-      + '<button type="button" class="quickAddBtn" data-act="addFlow">' + (isOut ? '− Log' : '+ Log') + '</button></div>';
+      + '<button type="button" class="quickAddBtn" data-act="addFlow">+ Log</button></div>';
   const list = recent.length ? '<div class="flowList">' + recent.map(e => activityRowHtml(e, 'flow')).join('') + '</div>' : '';
-  return '<div class="addCard flowCard"><div class="addCardHead"><div class="addEyebrow">Money in / out</div>'
-    + '<div class="modeSeg"><button type="button" class="modeBtn ' + (!isOut ? 'modeBtnActive' : '') + '" data-act="flowDir" data-dir="in">Money in</button><button type="button" class="modeBtn ' + (isOut ? 'modeBtnActive' : '') + '" data-act="flowDir" data-dir="out">Money out</button></div></div>'
+  return '<div class="addCard flowCard"><div class="addCardHead"><div class="addEyebrow">Money in</div>'
+    + '<button type="button" class="linkAction" data-act="tab" data-tab="orders">Spending goes in Orders →</button></div>'
     + body + list + '</div>';
 }
 
@@ -2449,7 +2472,6 @@ document.addEventListener('click', e => {
     case 'undoDeduct': actions.undoDeductOrder(id); break;
     case 'delOrder': actions.deleteOrder(id); break;
 
-    case 'flowDir': ui.drafts.flow.dir = btn.dataset.dir; render(); break;
     case 'editFlow': {
       const e = state.activity.find(x => x.id === id); if (!e) break;
       // start from the amount in the selected currency
@@ -2461,7 +2483,6 @@ document.addEventListener('click', e => {
     case 'dropExtreme': { const w = btn.dataset.w; if (confirm('Remove this all-time ' + (w === 'high' ? 'high' : 'low') + ' from the net worth history? Use this only if it came from a mistake.')) actions.dropExtreme(w); break; }
     case 'restoreAcct': ui.flowEdit = null; actions.restoreAccount(id); break;
     case 'delLogEntry': { const e = state.activity.find(x => x.id === id); if (!e) break; if (!confirm('Remove "' + (e.name || 'this event') + '" from the activity list? Balances stay as they are.')) break; ui.flowEdit = null; actions.removeLogEntry(id); break; }
-    case 'flowEditDir': ui.drafts.flowEdit.dir = btn.dataset.dir; render(); break;
     case 'cancelFlow': ui.flowEdit = null; render(); break;
     case 'saveFlow': {
       if (!ui.flowEdit) break;

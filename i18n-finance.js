@@ -134,7 +134,9 @@
       'AI import needs an Anthropic API key.': 'A importação com IA precisa de uma chave de API da Anthropic.',
       'Live stock prices need a Finnhub key (optional).': 'Os preços de ações ao vivo precisam de uma chave Finnhub (opcional).',
       // money in / out
-      'Money in / out': 'Entradas e saídas', 'Money in': 'Entrou', 'Money out': 'Saiu',
+      'Money in / out': 'Entradas e saídas', 'Money in': 'Entradas', 'Money out': 'Saiu',
+      'Spending goes in Orders →': 'Gastos ficam em Pedidos →', 'Purchase': 'Compra',
+      'Add a bank account below first, then log money coming into it.': 'Adicione uma conta bancária abaixo primeiro e depois registre o que entra nela.',
       'Amount': 'Valor', 'From which bank…': 'De qual banco…', 'Into which bank…': 'Para qual banco…',
       'What for (e.g. Rent)': 'Pra quê (ex.: Aluguel)', 'From (e.g. Salary, Pix)': 'De onde (ex.: Salário, Pix)',
       '+ Log': '+ Registrar', '− Log': '− Registrar', 'Transfer in': 'Transferência recebida', 'Transfer out': 'Transferência enviada',
