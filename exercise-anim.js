@@ -460,11 +460,23 @@
     }).catch(() => null);
     return dbPromise;
   }
+  // lifts pinned to one entry, chosen by eye from reference pictures: the closest
+  // look wins over the closest name
+  const PINNED = [
+    [/bayesian/, 'cable one arm curl'],
+    [/\bv\s?(grip|bar|handle)|triangle|triangulo/, 'cable low seated row'],
+    [/lateral raise/, 'lever lateral raise', /rear|front|cable|band|landmine|lying|incline/],
+    [/shoulder press/, 'lever shoulder press v. 3', /smith|barbell|band|cable|arnold|one arm|push press|curl/],
+  ];
   const lookCache = {};
   function lookup(name, group) {
     if (!DB) return null;
     const key = name + '|' + (group || '');
     if (key in lookCache) return lookCache[key];
+    const en = toEn(name);
+    const pin = PINNED.find(p => p[0].test(en) && !(p[2] && p[2].test(en)));
+    const pinned = pin && DB.find(d => d.name === pin[1]);
+    if (pinned) return (lookCache[key] = pinned);
     const q = norm(name), qs = new Set(q), parts = GROUP_PARTS[group];
     let best = null, bestScore = 0;
     DB.forEach(d => {
