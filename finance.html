@@ -1941,7 +1941,9 @@ function ordersViewHtml() {
     + '<button type="button" class="quickAddBtn" data-act="addOrder"' + (needsAccount ? ' disabled' : '') + '>' + (isBought ? '− Log purchase' : '+ Add order') + '</button></div>'
     + '<div class="addPreview ' + (prev.cls === 'warn' ? 'warn' : prev.cls === 'bad' ? 'bad' : '') + '" id="orderPreview">' + esc(prev.text) + '</div></div>';
 
-  const sorted = state.orders.slice().sort((a, b) => { if (!a.date) return 1; if (!b.date) return -1; return a.date.localeCompare(b.date); });
+  // most recent first: when it was bought (or logged, for one still on the way)
+  const when = o => o.deductedAt || o.ts || 0;
+  const sorted = state.orders.slice().sort((a, b) => when(b) - when(a));
   let list;
   if (state.orders.length === 0) list = '<div class="emptyState"><div class="emptyTitle">Nothing on the way.</div><div class="emptyBody">Log an order above. Pick the account it comes out of and the expected arrival date. The dashboard will show what % of your net worth it costs.</div></div>';
   else list = sorted.map(o => orderCardHtml(o, netWorth)).join('');
