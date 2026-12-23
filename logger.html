@@ -1817,7 +1817,7 @@
   }
   // the exercise database (muscles and steps for 1,324 lifts) loads once in the
   // background; when it lands, the stills redraw with its muscles
-  const EX_DATA = 'exercise-data.json?v=1';
+  const EX_DATA = 'exercise-data.json?v=2';
   if (window.ExAnim) ExAnim.loadData(EX_DATA).then(db => {
     if (!db) return;
     document.querySelectorAll('.exThumb[data-n]').forEach(b => { try { b.innerHTML = ExAnim.svg(b.dataset.n, JSON.parse(b.dataset.o || '{}')); } catch(e){} });
@@ -1828,7 +1828,7 @@
     const opts = exOpts(lift), inf = ExAnim.info(lift.name, opts), det = ExAnim.details(lift.name, opts);
     const steps = det && det.steps.length
       ? '<ol class="ex-steps">' + det.steps.map(t => '<li>' + esc(t) + '</li>').join('') + '</ol>'
-        + '<div class="ex-src">Muscles and steps: “' + esc(det.name) + '”, exercises-dataset (MIT)</div>'
+        + '<div class="ex-src">Matched: “' + esc(det.name) + '”</div>'
       : '';
     openSheet(
       '<div class="sheet-eyebrow">How it moves</div>' +

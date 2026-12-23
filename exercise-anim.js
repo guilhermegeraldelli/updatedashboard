@@ -435,9 +435,8 @@
   }
 
   /* ---------- the exercise database (exercise-data.json) ----------
-     1,324 lifts from github.com/hasaneyldrm/exercises-dataset (MIT, data only:
-     names, target and secondary muscles, equipment, steps). Your lift's name is
-     matched to the closest one; its muscles then replace the guess. */
+     1,324 lifts: names, target and secondary muscles, equipment, steps. Your
+     lift's name is matched to the closest one; its muscles then replace the guess. */
   let DB = null, dbPromise = null;
   const STOP = { with: 1, the: 1, on: 1, a: 1, of: 1, and: 1, to: 1, in: 1, grip: 0 };
   const KEEP_S = { press: 1, triceps: 1, biceps: 1, abs: 1, calves: 1, cross: 1, glutes: 1, quads: 1, lats: 1 };
