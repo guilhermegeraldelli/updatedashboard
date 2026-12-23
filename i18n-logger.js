@@ -142,6 +142,9 @@
     'Chest': 'Peito', 'Front delts': 'Deltoide anterior', 'Triceps': 'Tríceps', 'Side delts': 'Deltoide lateral',
     'Quads': 'Quadríceps', 'Rear delts': 'Deltoide posterior', 'Lats': 'Dorsais', 'Biceps': 'Bíceps',
     'Mid back': 'Meio das costas', 'Glutes': 'Glúteos', 'Hamstrings': 'Posteriores', 'Core': 'Core', 'Calves': 'Panturrilhas',
+    'Forearms': 'Antebraços', 'Lower back': 'Lombar',
+    'How it moves': 'Como se move', 'See how it moves': 'Ver o movimento',
+    'Red: the muscles it works. Brightest: the main one.': 'Vermelho: os músculos trabalhados. O mais forte é o principal.',
     'Legs': 'Pernas'
   };
 

@@ -11,6 +11,7 @@
 <script src="i18n.js"></script>
 <link rel="stylesheet" href="pagehead.css?v=1">
 <script src="sync.js?v=2" data-own="logger"></script>
+<script src="exercise-anim.js?v=2"></script>
 <!--
   THE LIVING LOGGER. One self-contained file that grows one episode at a time.
   Each feature lives inside a marked region a factory script can cut on its own:
@@ -72,6 +73,18 @@
     font-family:var(--serif);font-style:italic;font-size:11px;display:grid;place-items:center;cursor:pointer;opacity:.8;transition:opacity .2s,background .2s}
   .info:hover{opacity:1;background:rgba(110,231,183,.08)}
   .lift-head .sp{flex:1}
+  /* the moving figure: a still next to the name, tap it to watch the rep */
+  .exThumb{flex:none;width:46px;height:46px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid var(--rule-strong);padding:2px;display:grid;place-items:center;cursor:pointer;transition:border-color .2s var(--ease),transform .15s var(--ease)}
+  .exThumb:hover{border-color:var(--mint)} .exThumb:active{transform:scale(.94)}
+  .exThumb svg{width:100%;height:100%;display:block}
+  .ex-stage{background:rgba(255,255,255,.03);border:1px solid var(--rule);border-radius:16px;aspect-ratio:1/1;margin:14px 0 12px;display:grid;place-items:center;overflow:hidden}
+  .ex-stage svg{width:94%;height:94%;display:block}
+  .ex-mus{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+  .ex-chip{display:inline-flex;align-items:center;gap:7px;font-size:12px;padding:5px 11px;border-radius:999px;border:1px solid rgba(239,68,68,.4);color:#f8b4b4}
+  .ex-chip.pri{background:rgba(239,68,68,.15);border-color:#ef4444;color:#fecaca}
+  .ex-dot{width:8px;height:8px;border-radius:50%;background:#f59595} .ex-chip.pri .ex-dot{background:#ef4444}
+  .ex-foot{display:flex;justify-content:space-between;align-items:center;gap:10px} .ex-foot .btn-ghost{white-space:nowrap;flex:none}
+  .ex-note{font-size:12px;color:var(--muted-strong)}
   .lift-x{flex:none;background:none;border:none;color:var(--muted);cursor:pointer;padding:5px;border-radius:8px;opacity:.5;transition:color .2s,opacity .2s,background .2s}
   .lift-x:hover{color:var(--rose);opacity:1;background:rgba(224,118,123,.08)}
   .lift-x svg{width:17px;height:17px;display:block;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}
@@ -1288,7 +1301,8 @@
     const starAmt = armed && !goalMet ? bumpLabel(bump, lift.perHand) : '';
     el.innerHTML =
       '<div class="lift-head">' +
-        '<span class="glyph" aria-hidden="true">' + SVG(GLYPH[lift.muscle] || GLYPH.chest) + '</span>' +
+        (window.ExAnim ? '<button class="exThumb" type="button" aria-label="See how it moves" title="See how it moves">' + ExAnim.svg(lift.name, exOpts(lift)) + '</button>'
+          : '<span class="glyph" aria-hidden="true">' + SVG(GLYPH[lift.muscle] || GLYPH.chest) + '</span>') +
         '<span class="lift-name" title="Tap to rename">' + esc(lift.name) + '</span>' +
         '<button class="lift-pen" type="button" aria-label="Rename" title="Rename">' + SVG('<path d="M17 3l4 4L8 20l-5 1 1-5z"/>') + '</button>' +
         '<span class="info" title="About this lift">i</span>' +
@@ -1313,6 +1327,7 @@
     lift.sets.forEach((set, i) => rows.appendChild(setRow(lift, set, isWarm(set) ? -1 : workN++, unit)));
     el.querySelector('.lift-x').onclick = () => hideLift(lift.id);
     el.querySelector('.info').onclick = () => openInfo(lift);
+    if (el.querySelector('.exThumb')) el.querySelector('.exThumb').onclick = () => openMove(lift);
     el.querySelector('.lift-name').onclick = () => startLiftRename(el, lift);
     el.querySelector('.lift-pen').onclick = () => startLiftRename(el, lift);
     el.querySelector('[data-act="swap"]').onclick = () => openSwap(lift);
@@ -1791,6 +1806,24 @@
       const tc = overlay.querySelector('.fr-tierClose');
       if (tc) tc.onclick = closeTier;
     }
+  }
+  // the moving figure: what the library knows about this lift (muscles, gear), else its group
+  function exOpts(lift){
+    const f = libByName[lift.name] || (lift.libKey ? libByKey[lift.libKey] : null);
+    return { muscles: f ? f.muscles : '', group: (f && f.group) || lift.muscle, equip: f ? f.equip : '' };
+  }
+  function openMove(lift){
+    if (!window.ExAnim) return;
+    const opts = exOpts(lift), inf = ExAnim.info(lift.name, opts);
+    openSheet(
+      '<div class="sheet-eyebrow">How it moves</div>' +
+      '<div class="sheet-title">' + esc(lift.name) + '</div>' +
+      '<div class="ex-stage"></div>' +
+      '<div class="ex-mus">' + inf.muscles.map(m => '<span class="ex-chip' + (m.primary ? ' pri' : '') + '"><span class="ex-dot"></span>' + esc(m.label) + '</span>').join('') + '</div>' +
+      '<div class="ex-foot"><span class="ex-note">Red: the muscles it works. Brightest: the main one.</span><button class="btn-ghost" type="button" data-act="how">How to do it</button></div>'
+    );
+    ExAnim.play(sheet.querySelector('.ex-stage'), lift.name, opts);
+    sheet.querySelector('[data-act="how"]').onclick = () => openInfo(lift);
   }
   function openInfoGeneric(lift){
     const unit = uLabel(lift.perHand), wv = wDisp(lift.weight);
