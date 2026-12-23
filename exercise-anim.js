@@ -438,6 +438,8 @@
      1,324 lifts: names, target and secondary muscles, equipment, steps. Your
      lift's name is matched to the closest one; its muscles then replace the guess. */
   let DB = null, dbPromise = null;
+  // the photo (still) and the animated GIF of each lift, pinned to one version
+  const MEDIA = 'https://raw.githubusercontent.com/hasaneyldrm/exercises-dataset/7455efae41b330c265e7cd4b78dfa848e7ce5ebd/';
   const STOP = { with: 1, the: 1, on: 1, a: 1, of: 1, and: 1, to: 1, in: 1, grip: 0 };
   const KEEP_S = { press: 1, triceps: 1, biceps: 1, abs: 1, calves: 1, cross: 1, glutes: 1, quads: 1, lats: 1 };
   function norm(s) {
@@ -453,7 +455,7 @@
     if (dbPromise) return dbPromise;
     dbPromise = fetch(url).then(r => r.ok ? r.json() : null).then(j => {
       if (!j || !j.rows) return null;
-      DB = j.rows.map(r => ({ name: r[0], target: r[1], secondary: r[2], equipment: r[3], part: r[4], steps: r[5], toks: new Set(norm(r[0])) }));
+      DB = j.rows.map(r => ({ name: r[0], target: r[1], secondary: r[2], equipment: r[3], part: r[4], steps: r[5], media: r[6] || null, toks: new Set(norm(r[0])) }));
       return DB;
     }).catch(() => null);
     return dbPromise;
@@ -494,7 +496,8 @@
     opts = opts || {};
     const rec = lookup(name, opts.group);
     if (!rec) return null;
-    return { name: rec.name, equipment: rec.equipment, steps: rec.steps || [], muscles: dbMuscles(rec, name) };
+    return { name: rec.name, equipment: rec.equipment, steps: rec.steps || [], muscles: dbMuscles(rec, name),
+      img: rec.media ? MEDIA + 'images/' + rec.media + '.jpg' : null, gif: rec.media ? MEDIA + 'videos/' + rec.media + '.gif' : null };
   }
   // the database's muscles win over the library's string and the movement's guess
   const _resolve = resolve;
