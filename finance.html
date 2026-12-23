@@ -794,22 +794,41 @@ if (!state.nwClean2) { state.netWorthHistory = dropSpikes(cleanNwHistory(state.n
 if (!state.outToOrders1) {
   const isCaixinha = e => e.moveId || /^[→←] /.test(e.name || '');
   const outs = (state.activity || []).filter(e => e.kind === 'out' && !isCaixinha(e));
-  const hist = state.netWorthHistory || [];
   outs.forEach(e => {
     const oid = 'ord_' + e.id;
     if (state.orders.some(o => o.id === oid)) return;
     const amountCHF = Math.abs(Number(e.deltaCHF) || 0);
     const acct = state.accounts.find(a => a.id === e.accountId);
-    let nw = null; hist.forEach(p => { if (p.t <= e.ts) nw = p.v; });
-    if (nw == null && hist.length) nw = hist[0].v;
-    nw = nw != null ? nw + amountCHF : null; // what it was worth just before the spend
     state.orders.push({ id: oid, name: e.name || 'Purchase', amountCHF, enteredAmount: e.enteredAmount != null ? e.enteredAmount : null, enteredCurrency: e.enteredCurrency || null,
       fromAccountId: e.accountId || null, date: isoDay(new Date(e.ts)), ts: e.ts, deductedAt: e.ts,
-      pctAtDeduction: nw > 0 ? (amountCHF / nw) * 100 : null, deductedFromName: acct ? acct.name : null });
+      pctAtDeduction: pctOfNwAt(e.ts, amountCHF), deductedFromName: acct ? acct.name : null });
   });
   const moved = {}; outs.forEach(e => { moved[e.id] = true; });
   state.activity = (state.activity || []).filter(e => !moved[e.id]);
   state.outToOrders1 = true; save();
+}
+// one-time: the first migration read the net worth from an empty start of the
+// history (0), so those purchases showed as 100% of it. Work them out again.
+if (!state.outToOrders2) {
+  state.orders.forEach(o => { if (/^ord_act/.test(o.id) && o.deductedAt) o.pctAtDeduction = pctOfNwAt(o.deductedAt, o.amountCHF); });
+  state.outToOrders2 = true; save();
+}
+// what share of the net worth a purchase made at ts was. The history only starts
+// when the dashboard was first used and may begin at 0 (no accounts yet), so empty
+// points are skipped: the last real one before the purchase (it didn't include
+// the purchase yet), else the first one after (it did, so the purchase is added
+// back), else today's net worth plus the purchase.
+function pctOfNwAt(ts, amountCHF) {
+  const hist = (state.netWorthHistory || []).filter(p => (p.v || 0) > 1);
+  let nw = null;
+  hist.forEach(p => { if (p.t <= ts) nw = p.v; });
+  if (nw == null) { const after = hist.find(p => p.t > ts); if (after) nw = after.v + amountCHF; }
+  if (nw == null) nw = netWorthChf(state.accounts) + amountCHF;
+  if (!(nw > 0)) return null;
+  const pct = (amountCHF / nw) * 100;
+  // a share this big means the history was still being filled in: use today's
+  if (pct > 50) { const now = netWorthChf(state.accounts) + amountCHF; return now > 0 ? (amountCHF / now) * 100 : null; }
+  return pct;
 }
 let rates = Object.assign({}, DEFAULT_RATES);
 
